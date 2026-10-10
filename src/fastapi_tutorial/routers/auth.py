@@ -55,4 +55,8 @@ def login(
     return {
         "access_token": access_token,
         "token_type": "bearer",
+        "roles": [
+            role.name
+            for role in user.roles
+        ],
     }
