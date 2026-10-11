@@ -1,9 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi_pagination import Page
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
+
+from fastapi_pagination.ext.sqlalchemy import paginate
 
 from fastapi_tutorial.core.rbac import require_permission
 from fastapi_tutorial.dependencies import CurrentUser, DBSession
 from fastapi_tutorial.models import Permission, Role, User
+from fastapi_tutorial.schema import UserInAdminList
 
 router = APIRouter(
     prefix="/admin/roles",
@@ -184,22 +189,13 @@ def list_permissions(db: DBSession):
 
 @router.get(
     "/users",
+    response_model=Page[UserInAdminList],
     dependencies=[Depends(require_permission("user.read"))],
 )
 def list_users(db: DBSession):
-    users = db.query(User).order_by(User.id).all()
-
-    return [
-        {
-            "id": user.id,
-            "email": user.email,
-            "roles": [
-                {
-                    "id": role.id,
-                    "name": role.name,
-                }
-                for role in user.roles
-            ],
-        }
-        for user in users
-    ]
+    return paginate(
+        db,
+        select(User)
+        .options(selectinload(User.roles))
+        .order_by(User.id),
+    )

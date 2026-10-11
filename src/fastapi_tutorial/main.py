@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi_pagination import add_pagination
 
 from fastapi_tutorial.db import Base, engine
 from fastapi_tutorial.routers import api_router
@@ -23,6 +24,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="FastAPI", lifespan=lifespan)
 app.include_router(api_router)
+add_pagination(app)
 
 app.add_middleware(
     CORSMiddleware,

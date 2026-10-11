@@ -61,3 +61,18 @@ class UpdatePost(BaseModel):
     title: str | None = None
     content: str | None = None
     published: bool | None = None
+
+
+class RoleInUser(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
+class UserInAdminList(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: str
+    roles: list[RoleInUser]
