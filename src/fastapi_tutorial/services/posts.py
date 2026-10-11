@@ -1,4 +1,6 @@
 from fastapi import HTTPException, status
+from fastapi_pagination import Page
+from fastapi_pagination.ext.sqlalchemy import paginate
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,20 +12,13 @@ from fastapi_tutorial.schema import CreatePost, UpdatePost
 def get_posts(
     db: Session,
     q: str | None = None,
-    skip: int = 0,
-    limit: int = 10,
-) -> list[PostModel]:
-
-    query = select(PostModel)
+) -> Page[PostModel]:
+    query = select(PostModel).order_by(PostModel.id)
 
     if q:
         query = query.where(PostModel.title.contains(q))
 
-    return list(
-        db.scalars(
-            query.offset(skip).limit(limit)
-        )
-    )
+    return paginate(db, query)
 
 def get_post(
     post_id: int,
@@ -150,4 +145,3 @@ def get_user_posts(
     )
 
     return list(db.scalars(query))
-
