@@ -1,6 +1,8 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi_pagination import Page
+from fastapi_pagination.ext.sqlalchemy import paginate
 from sqlalchemy import select
 
 from fastapi_tutorial.core.rbac import require_permission
@@ -13,18 +15,16 @@ from fastapi_tutorial.security import get_password_hash
 router = APIRouter(prefix="/users", tags=["users"])
 
 
-@router.get("/", response_model=list[User])
+@router.get("/", response_model=Page[User])
 def read_users(
     db: DBSession,
     current_user: Annotated[CurrentUser, Depends(require_permission("user.read"))],
     q: str | None = None,
-    skip: int = 0,
-    limit: int = 10,
-) -> list[User]:
-    query = select(UserModel)
+) -> Page[User]:
+    query = select(UserModel).order_by(UserModel.id)
     if q:
         query = query.where(UserModel.email.contains(q))
-    return list(db.scalars(query.offset(skip).limit(limit)))
+    return paginate(db, query)
 
 
 @router.get("/{user_id}", response_model=User)

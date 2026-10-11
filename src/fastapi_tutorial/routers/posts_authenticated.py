@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, status
+from fastapi_pagination import Page
 
 from fastapi_tutorial.core.rbac import require_permission
 from fastapi_tutorial.dependencies import (
     CurrentUser,
     DBSession,
-    Pagination,
     get_current_user,
 )
 from fastapi_tutorial.schema import CreatePost, Post, UpdatePost
@@ -20,17 +20,14 @@ router = APIRouter(
 )
 
 
-@router.get("/", response_model=list[Post], dependencies=[Depends(require_permission("post.read"))])
+@router.get("/", response_model=Page[Post], dependencies=[Depends(require_permission("post.read"))])
 def read_my_posts(
     current_user: CurrentUser,
     db: DBSession,
-    pagination: Pagination,
-) -> list[Post]:
-
+) -> Page[Post]:
     return get_user_posts_service(
         current_user=current_user,
         db=db,
-        **pagination
     )
 
 

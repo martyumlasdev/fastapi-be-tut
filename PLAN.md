@@ -37,7 +37,7 @@ The roadmap is ordered by **implementation dependencies**, so each topic builds 
 
 * [x] Lifespan / startup & shutdown
 * [x] Alembic migrations
-* [ ] Seeders & factories
+* [x] Seeders & factories
 
 ### Goal
 

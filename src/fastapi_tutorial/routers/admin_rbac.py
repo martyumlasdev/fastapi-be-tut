@@ -8,7 +8,11 @@ from fastapi_pagination.ext.sqlalchemy import paginate
 from fastapi_tutorial.core.rbac import require_permission
 from fastapi_tutorial.dependencies import CurrentUser, DBSession
 from fastapi_tutorial.models import Permission, Role, User
-from fastapi_tutorial.schema import UserInAdminList
+from fastapi_tutorial.schema import (
+    Permission as PermissionSchema,
+    RoleInAdminList,
+    UserInAdminList,
+)
 
 router = APIRouter(
     prefix="/admin/roles",
@@ -143,48 +147,28 @@ def remove_role_from_user(
 
 @router.get(
     "/",
+    response_model=Page[RoleInAdminList],
     dependencies=[Depends(require_permission("role.read"))],
 )
 def list_roles(db: DBSession):
-    roles = db.query(Role).order_by(Role.id).all()
-
-    return [
-        {
-            "id": role.id,
-            "name": role.name,
-            "description": role.description,
-            "permissions": [
-                {
-                    "id": permission.id,
-                    "name": permission.name,
-                    "description": permission.description,
-                }
-                for permission in role.permissions
-            ],
-        }
-        for role in roles
-    ]
+    return paginate(
+        db,
+        select(Role)
+        .options(selectinload(Role.permissions))
+        .order_by(Role.id),
+    )
 
 
 @router.get(
     "/permissions",
+    response_model=Page[PermissionSchema],
     dependencies=[Depends(require_permission("permission.read"))],
 )
 def list_permissions(db: DBSession):
-    permissions = (
-        db.query(Permission)
-        .order_by(Permission.name)
-        .all()
+    return paginate(
+        db,
+        select(Permission).order_by(Permission.name),
     )
-
-    return [
-        {
-            "id": permission.id,
-            "name": permission.name,
-            "description": permission.description,
-        }
-        for permission in permissions
-    ]
 
 
 @router.get(

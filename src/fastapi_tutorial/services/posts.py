@@ -133,15 +133,12 @@ def _get_user_post(
 def get_user_posts(
     current_user: User,
     db: Session,
-    skip: int = 0,
-    limit: int = 10,
-) -> list[PostModel]:
+) -> Page[PostModel]:
 
     query = (
         select(PostModel)
         .where(PostModel.user_id == current_user.id)
-        .offset(skip)
-        .limit(limit)
+        .order_by(PostModel.id)
     )
 
-    return list(db.scalars(query))
+    return paginate(db, query)

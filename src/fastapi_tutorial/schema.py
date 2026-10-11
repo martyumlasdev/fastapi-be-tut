@@ -70,6 +70,23 @@ class RoleInUser(BaseModel):
     name: str
 
 
+class Permission(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    description: str | None = None
+
+
+class RoleInAdminList(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    description: str | None = None
+    permissions: list[Permission]
+
+
 class UserInAdminList(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
