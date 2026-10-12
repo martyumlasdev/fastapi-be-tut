@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 from fastapi_pagination import Page
 
 from fastapi_tutorial.core.rbac import require_permission
@@ -45,14 +47,24 @@ def read_my_post(
     )
 
 
-@router.post("/", response_model=Post, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_permission("post.create"))])
+@router.post(
+    "/",
+    response_model=Post,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_permission("post.create"))],
+)
 def create_post(
-    post: CreatePost,
-    current_user: CurrentUser,
-    db: DBSession,
+    post: Annotated[CreatePost, Form()],
+    image: Annotated[UploadFile | None, File()] = None,
+    current_user: CurrentUser = None,
+    db: DBSession = None,
 ) -> Post:
-    return create_post_service(post=post, current_user=current_user, db=db)
-
+    return create_post_service(
+        post=post,
+        current_user=current_user,
+        db=db,
+        image=image,
+    )
 
 @router.put("/{post_id}", response_model=Post, dependencies=[Depends(require_permission("post.update"))])
 def update_post(

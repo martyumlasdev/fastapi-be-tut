@@ -1,6 +1,17 @@
 from datetime import datetime
 
-from sqlalchemy import Column, ForeignKey, String, Table, Text, func
+from sqlalchemy import (
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from fastapi_tutorial.db import Base
@@ -184,3 +195,66 @@ class Permission(Base):
         secondary=role_permissions,
         back_populates="permissions",
     )
+
+class Image(Base):
+    __tablename__ = "images"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    disk: Mapped[str] = mapped_column(String(50), default="local")
+    path: Mapped[str] = mapped_column(String(500), unique=True, nullable=False)
+    original_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    attachments: Mapped[list["ImageAttachment"]] = relationship(
+        back_populates="image",
+        cascade="all, delete-orphan",
+    )
+
+
+class ImageAttachment(Base):
+    __tablename__ = "image_attachments"
+
+    __table_args__ = (
+        Index(
+            "ix_image_attachments_target",
+            "attachable_type",
+            "attachable_id",
+            "collection",
+        ),
+        UniqueConstraint(
+            "image_id",
+            "attachable_type",
+            "attachable_id",
+            "collection",
+            name="uq_image_attachment_target",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    image_id: Mapped[int] = mapped_column(
+        ForeignKey("images.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    # Examples: "post", "user"
+    attachable_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    attachable_id: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    # Examples: "cover", "gallery", "avatar"
+    collection: Mapped[str] = mapped_column(
+        String(50),
+        default="default",
+        nullable=False,
+    )
+
+    position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    image: Mapped["Image"] = relationship(back_populates="attachments")

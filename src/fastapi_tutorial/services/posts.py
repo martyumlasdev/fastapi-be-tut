@@ -1,12 +1,13 @@
-from fastapi import HTTPException, status
+from fastapi import HTTPException, UploadFile, status
 from fastapi_pagination import Page
 from fastapi_pagination.ext.sqlalchemy import paginate
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from fastapi_tutorial.models import Post as PostModel
+from fastapi_tutorial.models import ImageAttachment, Post as PostModel
 from fastapi_tutorial.models import User
 from fastapi_tutorial.schema import CreatePost, UpdatePost
+from fastapi_tutorial.services.images import save_image
 
 
 def get_posts(
@@ -39,20 +40,47 @@ def create_post(
     post: CreatePost,
     current_user: User,
     db: Session,
+    image: UploadFile | None = None,
 ) -> PostModel:
+    image_file_path = None
 
-    new_post = PostModel(
-        title=post.title,
-        content=post.content,
-        published=post.published,
-        user=current_user,
-    )
+    try:
+        new_post = PostModel(
+            title=post.title,
+            content=post.content,
+            published=post.published,
+            user=current_user,
+        )
 
-    db.add(new_post)
-    db.commit()
-    db.refresh(new_post)
+        db.add(new_post)
+        db.flush()
 
-    return new_post
+        if image is not None:
+            saved_image, image_file_path = save_image(image, db)
+
+            db.add(
+                ImageAttachment(
+                    image_id=saved_image.id,
+                    attachable_type="post",
+                    attachable_id=new_post.id,
+                    collection="cover",
+                    position=0,
+                )
+            )
+
+        db.commit()
+        db.refresh(new_post)
+
+        return new_post
+
+    except Exception:
+        db.rollback()
+
+        if image_file_path is not None:
+            image_file_path.unlink(missing_ok=True)
+
+        raise
+
 
 def update_post(
     post_id: int,

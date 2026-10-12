@@ -1,5 +1,8 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+MEDIA_ROOT = Path("media")
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
