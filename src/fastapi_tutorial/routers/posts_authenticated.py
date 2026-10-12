@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 from fastapi_pagination import Page
+from pydantic import Json
 
 from fastapi_tutorial.core.rbac import require_permission
 from fastapi_tutorial.dependencies import (
@@ -54,11 +55,14 @@ def read_my_post(
     dependencies=[Depends(require_permission("post.create"))],
 )
 def create_post(
-    post: Annotated[CreatePost, Form()],
+    title: Annotated[str, Form()],
+    content: Annotated[str, Form()],
+    published: Annotated[bool, Form()] = True,
     image: Annotated[UploadFile | None, File()] = None,
     current_user: CurrentUser = None,
     db: DBSession = None,
 ) -> Post:
+    post = CreatePost(title=title, content=content, published=published)
     return create_post_service(
         post=post,
         current_user=current_user,
