@@ -15,6 +15,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from fastapi_tutorial.db import Base
+from fastapi_tutorial.storage import get_storage_for_disk
 
 # ============================================================
 # Association Tables
@@ -210,12 +211,16 @@ class Image(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
-    )
+    )            
 
     attachments: Mapped[list["ImageAttachment"]] = relationship(
         back_populates="image",
         cascade="all, delete-orphan",
     )
+
+    @property
+    def url(self) -> str:
+        return get_storage_for_disk(self.disk).url(self.path)
 
 
 class ImageAttachment(Base):

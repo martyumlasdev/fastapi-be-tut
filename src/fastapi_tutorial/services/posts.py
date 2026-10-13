@@ -4,9 +4,9 @@ from fastapi_pagination.ext.sqlalchemy import paginate
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from fastapi_tutorial.models import ImageAttachment, Post as PostModel
+from fastapi_tutorial.models import Image, ImageAttachment, Post as PostModel
 from fastapi_tutorial.models import User
-from fastapi_tutorial.schema import CreatePost, UpdatePost
+from fastapi_tutorial.schema import CreatePost, Post, UpdatePost
 from fastapi_tutorial.services.images import save_image
 
 
@@ -169,4 +169,35 @@ def get_user_posts(
         .order_by(PostModel.id)
     )
 
-    return paginate(db, query)
+    page = paginate(db, query)
+
+    post_ids = [post.id for post in page.items]
+
+    if not post_ids:
+        return page
+
+    image_query = (
+        select(ImageAttachment, Image)
+        .join(Image, Image.id == ImageAttachment.image_id)
+        .where(
+            ImageAttachment.attachable_type == "post",
+            ImageAttachment.attachable_id.in_(post_ids),
+            ImageAttachment.collection == "cover",
+        )
+    )
+
+    results = db.execute(image_query).all()
+
+    image_urls = {
+        attachment.attachable_id: image.url
+        for attachment, image in results
+    }
+
+    page.items = [
+        Post.model_validate(post).model_copy(
+            update={"cover_image_url": image_urls.get(post.id)}
+        )
+        for post in page.items
+    ]
+
+    return page

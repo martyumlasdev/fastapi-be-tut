@@ -41,6 +41,7 @@ class Post(BaseModel):
     published: bool = True
     user: UserSummary
     created_at: datetime.datetime | None = None
+    cover_image_url: str | None = None
 
 
 class PaginatedPosts(BaseModel):

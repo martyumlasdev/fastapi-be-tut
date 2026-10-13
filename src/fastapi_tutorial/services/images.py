@@ -10,9 +10,10 @@ from PIL import Image as PILImage
 from PIL import UnidentifiedImageError
 from sqlalchemy.orm import Session
 
+from fastapi_tutorial.core.config import MEDIA_ROOT
 from fastapi_tutorial.models import Image
+from fastapi_tutorial.storage import get_storage
 
-MEDIA_ROOT = Path("media")
 IMAGE_DIR = MEDIA_ROOT / "images"
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
 
@@ -68,10 +69,13 @@ def save_image(file: UploadFile, db: Session) -> tuple[Image, Path]:
     relative_path = f"images/{filename}"
 
     try:
+        storage = get_storage()
+
+        storage.save(relative_path, contents)
         file_path.write_bytes(contents)
 
         image = Image(
-            disk="local",
+            disk=storage.name,
             path=relative_path,
             original_name=Path(file.filename or "upload").name[:255],
             mime_type=mime_type,

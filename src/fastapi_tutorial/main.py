@@ -3,8 +3,10 @@ from contextlib import asynccontextmanager
 import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from fastapi_pagination import add_pagination
 
+from fastapi_tutorial.core.config import MEDIA_ROOT
 from fastapi_tutorial.db import Base, engine
 from fastapi_tutorial.routers import api_router
 
@@ -34,6 +36,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.mount(
+    "/media",
+    StaticFiles(directory=MEDIA_ROOT),
+    name="media",
+)
 
 @app.get("/health")
 def health():

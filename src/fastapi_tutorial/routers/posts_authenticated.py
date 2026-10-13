@@ -2,7 +2,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 from fastapi_pagination import Page
-from pydantic import Json
 
 from fastapi_tutorial.core.rbac import require_permission
 from fastapi_tutorial.dependencies import (
