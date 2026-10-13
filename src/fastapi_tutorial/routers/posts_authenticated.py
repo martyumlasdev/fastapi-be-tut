@@ -10,9 +10,9 @@ from fastapi_tutorial.dependencies import (
     get_current_user,
 )
 from fastapi_tutorial.schema import CreatePost, Post, UpdatePost
-from fastapi_tutorial.services.posts import _get_user_post
 from fastapi_tutorial.services.posts import create_post as create_post_service
 from fastapi_tutorial.services.posts import delete_post as delete_post_service
+from fastapi_tutorial.services.posts import get_user_post as get_user_post_service
 from fastapi_tutorial.services.posts import get_user_posts as get_user_posts_service
 from fastapi_tutorial.services.posts import update_post as update_post_service
 
@@ -40,7 +40,7 @@ def read_my_post(
     db: DBSession,
 ) -> Post:
 
-    return _get_user_post(
+    return get_user_post_service(
         post_id=post_id,
         current_user=current_user,
         db=db,

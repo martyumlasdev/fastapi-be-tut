@@ -10,6 +10,37 @@ from fastapi_tutorial.schema import CreatePost, Post, UpdatePost
 from fastapi_tutorial.services.images import save_image
 
 
+def _cover_image_urls(
+    db: Session,
+    post_ids: list[int],
+) -> dict[int, str]:
+    if not post_ids:
+        return {}
+
+    query = (
+        select(ImageAttachment, Image)
+        .join(Image, Image.id == ImageAttachment.image_id)
+        .where(
+            ImageAttachment.attachable_type == "post",
+            ImageAttachment.attachable_id.in_(post_ids),
+            ImageAttachment.collection == "cover",
+        )
+    )
+
+    results = db.execute(query).all()
+
+    return {
+        attachment.attachable_id: image.url
+        for attachment, image in results
+    }
+
+
+def _serialize_post(post: PostModel, cover_image_url: str | None) -> Post:
+    return Post.model_validate(post).model_copy(
+        update={"cover_image_url": cover_image_url}
+    )
+
+
 def get_posts(
     db: Session,
     q: str | None = None,
@@ -19,7 +50,16 @@ def get_posts(
     if q:
         query = query.where(PostModel.title.contains(q))
 
-    return paginate(db, query)
+    page = paginate(db, query)
+
+    image_urls = _cover_image_urls(db, [post.id for post in page.items])
+
+    page.items = [
+        _serialize_post(post, image_urls.get(post.id))
+        for post in page.items
+    ]
+
+    return page
 
 def get_post(
     post_id: int,
@@ -34,7 +74,9 @@ def get_post(
             detail="Post not found",
         )
 
-    return post
+    image_urls = _cover_image_urls(db, [post.id])
+
+    return _serialize_post(post, image_urls.get(post.id))
 
 def create_post(
     post: CreatePost,
@@ -71,7 +113,9 @@ def create_post(
         db.commit()
         db.refresh(new_post)
 
-        return new_post
+        image_urls = _cover_image_urls(db, [new_post.id])
+
+        return _serialize_post(new_post, image_urls.get(new_post.id))
 
     except Exception:
         db.rollback()
@@ -101,7 +145,9 @@ def update_post(
     db.commit()
     db.refresh(existing)
 
-    return existing
+    image_urls = _cover_image_urls(db, [existing.id])
+
+    return _serialize_post(existing, image_urls.get(existing.id))
 
 def delete_post(
     post_id: int,
@@ -158,6 +204,22 @@ def _get_user_post(
 
     return post
 
+def get_user_post(
+    post_id: int,
+    current_user: User,
+    db: Session,
+) -> Post:
+
+    post = _get_user_post(
+        post_id=post_id,
+        current_user=current_user,
+        db=db,
+    )
+
+    image_urls = _cover_image_urls(db, [post.id])
+
+    return _serialize_post(post, image_urls.get(post.id))
+
 def get_user_posts(
     current_user: User,
     db: Session,
@@ -171,32 +233,10 @@ def get_user_posts(
 
     page = paginate(db, query)
 
-    post_ids = [post.id for post in page.items]
-
-    if not post_ids:
-        return page
-
-    image_query = (
-        select(ImageAttachment, Image)
-        .join(Image, Image.id == ImageAttachment.image_id)
-        .where(
-            ImageAttachment.attachable_type == "post",
-            ImageAttachment.attachable_id.in_(post_ids),
-            ImageAttachment.collection == "cover",
-        )
-    )
-
-    results = db.execute(image_query).all()
-
-    image_urls = {
-        attachment.attachable_id: image.url
-        for attachment, image in results
-    }
+    image_urls = _cover_image_urls(db, [post.id for post in page.items])
 
     page.items = [
-        Post.model_validate(post).model_copy(
-            update={"cover_image_url": image_urls.get(post.id)}
-        )
+        _serialize_post(post, image_urls.get(post.id))
         for post in page.items
     ]
 
