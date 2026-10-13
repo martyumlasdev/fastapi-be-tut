@@ -47,8 +47,8 @@ Learn how to reliably create test/development data instead of manually inserting
 
 ## Phase 4 — Files & User Accounts
 
-* [ ] File uploads
-* [ ] Static/media file serving
+* [x] File uploads
+* [x] Static/media file serving
 * [ ] Email infrastructure
 * [ ] Email verification
 * [ ] Password reset

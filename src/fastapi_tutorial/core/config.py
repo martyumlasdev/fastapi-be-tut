@@ -18,6 +18,19 @@ class Settings(BaseSettings):
 
     STORAGE_DISK: str = "local"
 
-
+    # --- Email (SMTP) ---
+    # Defaults target MailHog (see ~/Projects/infra/docker-compose.yml):
+    # SMTP on localhost:1026, web UI on http://localhost:8026.
+    # MailHog requires no credentials and no TLS.
+    SMTP_HOST: str = "localhost"
+    SMTP_PORT: int = 1026
+    SMTP_USERNAME: str | None = None
+    SMTP_PASSWORD: str | None = None
+    SMTP_FROM_EMAIL: str = "noreply@example.com"
+    SMTP_FROM_NAME: str = "FastAPI Tutorial"
+    SMTP_STARTTLS: bool = False
+    SMTP_SSL_TLS: bool = False
+    SMTP_USE_CREDENTIALS: bool = False
+    SMTP_VALIDATE_CERTS: bool = False
 
 settings = Settings()
