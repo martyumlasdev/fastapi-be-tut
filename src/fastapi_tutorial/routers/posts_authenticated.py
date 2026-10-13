@@ -72,15 +72,31 @@ def create_post(
 @router.put("/{post_id}", response_model=Post, dependencies=[Depends(require_permission("post.update"))])
 def update_post(
     post_id: int,
-    post: UpdatePost,
-    current_user: CurrentUser,
-    db: DBSession,
+    title: Annotated[str | None, Form()] = None,
+    content: Annotated[str | None, Form()] = None,
+    published: Annotated[bool | None, Form()] = None,
+    image: Annotated[UploadFile | None, File()] = None,
+    current_user: CurrentUser = None,
+    db: DBSession = None,
 ) -> Post:
+    provided = {
+        field: value
+        for field, value in {
+            "title": title,
+            "content": content,
+            "published": published,
+        }.items()
+        if value is not None
+    }
+
+    post = UpdatePost(**provided)
+
     return update_post_service(
         post_id=post_id,
         post=post,
         current_user=current_user,
         db=db,
+        image=image,
     )
 
 

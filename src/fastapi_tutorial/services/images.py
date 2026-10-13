@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from fastapi_tutorial.core.config import MEDIA_ROOT
 from fastapi_tutorial.models import Image
-from fastapi_tutorial.storage import get_storage
+from fastapi_tutorial.storage import get_storage, get_storage_for_disk
 
 IMAGE_DIR = MEDIA_ROOT / "images"
 MAX_IMAGE_SIZE = 5 * 1024 * 1024
@@ -90,3 +90,7 @@ def save_image(file: UploadFile, db: Session) -> tuple[Image, Path]:
     except Exception:
         file_path.unlink(missing_ok=True)
         raise
+
+
+def delete_image(image: Image) -> None:
+    get_storage_for_disk(image.disk).delete(image.path)

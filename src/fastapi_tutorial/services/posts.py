@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from fastapi import HTTPException, UploadFile, status
 from fastapi_pagination import Page
 from fastapi_pagination.ext.sqlalchemy import paginate
@@ -7,7 +9,7 @@ from sqlalchemy.orm import Session
 from fastapi_tutorial.models import Image, ImageAttachment, Post as PostModel
 from fastapi_tutorial.models import User
 from fastapi_tutorial.schema import CreatePost, Post, UpdatePost
-from fastapi_tutorial.services.images import save_image
+from fastapi_tutorial.services.images import delete_image, save_image
 
 
 def _cover_image_urls(
@@ -33,6 +35,49 @@ def _cover_image_urls(
         attachment.attachable_id: image.url
         for attachment, image in results
     }
+
+
+def _get_cover_attachment(
+    db: Session,
+    post_id: int,
+) -> ImageAttachment | None:
+    return db.scalar(
+        select(ImageAttachment).where(
+            ImageAttachment.attachable_type == "post",
+            ImageAttachment.attachable_id == post_id,
+            ImageAttachment.collection == "cover",
+        )
+    )
+
+
+def _replace_cover_image(
+    db: Session,
+    post_id: int,
+    image: UploadFile,
+) -> tuple[Image | None, Path]:
+    existing = _get_cover_attachment(db, post_id)
+    old_image: Image | None = None
+
+    if existing is not None:
+        old_image = db.get(Image, existing.image_id)
+        db.delete(existing)
+
+        if old_image is not None:
+            db.delete(old_image)
+
+    saved_image, file_path = save_image(image, db)
+
+    db.add(
+        ImageAttachment(
+            image_id=saved_image.id,
+            attachable_type="post",
+            attachable_id=post_id,
+            collection="cover",
+            position=0,
+        )
+    )
+
+    return old_image, file_path
 
 
 def _serialize_post(post: PostModel, cover_image_url: str | None) -> Post:
@@ -98,16 +143,10 @@ def create_post(
         db.flush()
 
         if image is not None:
-            saved_image, image_file_path = save_image(image, db)
-
-            db.add(
-                ImageAttachment(
-                    image_id=saved_image.id,
-                    attachable_type="post",
-                    attachable_id=new_post.id,
-                    collection="cover",
-                    position=0,
-                )
+            _, image_file_path = _replace_cover_image(
+                db=db,
+                post_id=new_post.id,
+                image=image,
             )
 
         db.commit()
@@ -131,6 +170,7 @@ def update_post(
     post: UpdatePost,
     current_user: User,
     db: Session,
+    image: UploadFile | None = None,
 ) -> PostModel:
 
     existing = _get_user_post(
@@ -142,7 +182,30 @@ def update_post(
     for field, value in post.model_dump(exclude_unset=True).items():
         setattr(existing, field, value)
 
-    db.commit()
+    old_image: Image | None = None
+    new_file_path: Path | None = None
+
+    try:
+        if image is not None:
+            old_image, new_file_path = _replace_cover_image(
+                db=db,
+                post_id=existing.id,
+                image=image,
+            )
+
+        db.commit()
+
+    except Exception:
+        db.rollback()
+
+        if new_file_path is not None:
+            new_file_path.unlink(missing_ok=True)
+
+        raise
+
+    if old_image is not None:
+        delete_image(old_image)
+
     db.refresh(existing)
 
     image_urls = _cover_image_urls(db, [existing.id])
