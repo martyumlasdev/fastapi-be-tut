@@ -10,12 +10,14 @@ def create_user(
     last_name: str,
     email: str,
     password_hash: str,
+    is_email_verified: bool = True,
 ) -> User:
     user = User(
         first_name=first_name,
         last_name=last_name,
         email=email,
         password_hash=password_hash,
+        is_email_verified=is_email_verified,
     )
 
     db.add(user)

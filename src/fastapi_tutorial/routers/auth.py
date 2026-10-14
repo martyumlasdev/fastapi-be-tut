@@ -1,7 +1,7 @@
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from fastapi.security import OAuth2PasswordRequestForm
 from itsdangerous import BadSignature, SignatureExpired
 from sqlalchemy import select
@@ -109,13 +109,15 @@ def verify_email(
     return {"message": "Email verified successfully."}
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
-async def register(
+def register(
     user: RegisterUser,
+    background_tasks: BackgroundTasks,
     db: DBSession,
 ):
     existing = db.scalar(
         select(User).where(User.email == user.email)
     )
+
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -125,6 +127,7 @@ async def register(
     user_role = db.scalar(
         select(Role).where(Role.name == "user")
     )
+
     if user_role is None:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -151,7 +154,18 @@ async def register(
         f"?token={token}"
     )
 
-    await send_email(
+    # await send_email(
+    #     recipient=new_user.email,
+    #     subject="Verify your email",
+    #     body=(
+    #         "<h1>Verify your email</h1>"
+    #         "<p>Please click the link below to verify your account.</p>"
+    #         f'<p><a href="{verification_url}">Verify email</a></p>'
+    #     ),
+    # )
+
+    background_tasks.add_task(
+        send_email,
         recipient=new_user.email,
         subject="Verify your email",
         body=(
@@ -160,7 +174,6 @@ async def register(
             f'<p><a href="{verification_url}">Verify email</a></p>'
         ),
     )
-
     return {
         "message": "Registration successful. Please check your email.",
     }

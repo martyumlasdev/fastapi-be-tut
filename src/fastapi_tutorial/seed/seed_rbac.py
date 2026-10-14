@@ -60,12 +60,17 @@ def seed_admin_user(db, admin_role):
             password_hash=get_password_hash(
                 ADMIN_USER["password"]
             ),
+            is_email_verified=True,
         )
 
         db.add(admin)
         db.flush()
 
         admin.roles.append(admin_role)
+        db.flush()
+
+    elif not admin.is_email_verified:
+        admin.is_email_verified = True
         db.flush()
 
     return admin

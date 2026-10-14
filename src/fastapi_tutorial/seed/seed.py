@@ -40,6 +40,7 @@ def seed_database(post_count: int) -> None:
                 last_name=fake.last_name(),
                 email=fake.unique.email(),
                 password_hash=get_password_hash("password"),
+                is_email_verified=True,
             )
 
             user.roles.append(user_role)
