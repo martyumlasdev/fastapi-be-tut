@@ -94,3 +94,9 @@ class UserInAdminList(BaseModel):
     id: int
     email: str
     roles: list[RoleInUser]
+
+class RegisterUser(BaseModel):
+    email: str
+    first_name: str
+    last_name: str
+    password: str

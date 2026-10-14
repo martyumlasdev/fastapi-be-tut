@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     Column,
     DateTime,
     ForeignKey,
@@ -100,6 +101,13 @@ class User(Base):
     roles: Mapped[list["Role"]] = relationship(
         secondary=user_roles,
         back_populates="users",
+    )
+
+    is_email_verified: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default="0",
+        nullable=False,
     )
 
 
