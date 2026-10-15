@@ -49,9 +49,9 @@ Learn how to reliably create test/development data instead of manually inserting
 
 * [x] File uploads
 * [x] Static/media file serving
-* [ ] Email infrastructure
-* [ ] Email verification
-* [ ] Password reset
+* [x] Email infrastructure
+* [x] Email verification
+* [x] Password reset
 
 ### Dependency
 

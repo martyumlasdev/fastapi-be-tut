@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int
     API_BASE_URL: str 
-
+    FRONTEND_BASE_URL: str 
     STORAGE_DISK: str = "local"
 
     # --- Email (SMTP) ---

@@ -13,5 +13,5 @@ wheels/
 *.db
 .env
 media/
-.opencode/
+.opencode
 postman/

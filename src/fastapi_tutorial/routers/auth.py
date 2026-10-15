@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from fastapi.security import OAuth2PasswordRequestForm
-from itsdangerous import BadSignature, SignatureExpired
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -11,14 +11,23 @@ from fastapi_tutorial.core.config import settings
 from fastapi_tutorial.db import get_db
 from fastapi_tutorial.dependencies import DBSession
 from fastapi_tutorial.models import Role, User
-from fastapi_tutorial.schema import RegisterUser
+from fastapi_tutorial.schema import (
+    ForgotPasswordRequest,
+    RegisterUser,
+    ResetPasswordRequest,
+)
 from fastapi_tutorial.security import (
     create_access_token,
     get_password_hash,
     verify_password,
 )
 from fastapi_tutorial.services.email import send_email
-from fastapi_tutorial.services.email_tokens import create_email_verification_token, create_email_verification_token, verify_email_verification_token
+from fastapi_tutorial.services.email_tokens import (
+    create_email_verification_token,
+    verify_email_verification_token,
+)
+
+serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
 
 router = APIRouter(
     prefix="/auth",
@@ -177,3 +186,101 @@ def register(
     return {
         "message": "Registration successful. Please check your email.",
     }
+
+
+def create_password_reset_token(user_id: int) -> str:
+    return serializer.dumps(
+        {"user_id": user_id},
+        salt="password-reset",
+    )
+
+
+def verify_password_reset_token(
+    token: str,
+    max_age: int = 1800,
+) -> int:
+    data = serializer.loads(
+        token,
+        salt="password-reset",
+        max_age=max_age,
+    )
+    return int(data["user_id"])
+
+
+@router.post("/forgot-password")
+def forgot_password(
+    request: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db: DBSession,
+):
+    user = db.scalar(
+        select(User).where(User.email == request.email)
+    )
+
+    # Return the same message whether the account exists or not.
+    message = {
+        "message": (
+            "If that email is registered, "
+            "a password reset link will be sent."
+        )
+    }
+
+    if user is None:
+        return message
+
+    token = create_password_reset_token(user.id)
+
+    reset_url = (
+        f"{settings.FRONTEND_BASE_URL}"
+        f"/reset-password?token={token}"
+    )
+
+    background_tasks.add_task(
+        send_email,
+        recipient=user.email,
+        subject="Reset your password",
+        body=(
+            "<h1>Reset your password</h1>"
+            "<p>Click the link below to reset your password.</p>"
+            f'<p><a href="{reset_url}">Reset password</a></p>'
+            "<p>This link expires in 30 minutes.</p>"
+        ),
+    )
+
+    return message
+
+@router.post("/reset-password")
+def reset_password(
+    request: ResetPasswordRequest,
+    db: DBSession,
+):
+    try:
+        user_id = verify_password_reset_token(request.token)
+    except SignatureExpired:
+        raise HTTPException(
+            status_code=400,
+            detail="Password reset link has expired.",
+        )
+    except BadSignature:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid password reset link.",
+        )
+
+    user = db.scalar(
+        select(User).where(User.id == user_id)
+    )
+
+    if user is None:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found.",
+        )
+
+    user.password_hash = get_password_hash(
+        request.new_password
+    )
+
+    db.commit()
+
+    return {"message": "Password reset successfully."}
