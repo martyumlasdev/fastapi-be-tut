@@ -30,5 +30,12 @@ celery_app.conf.imports = (
     "fastapi_tutorial.tasks.email",
 )
 
+celery_app.conf.beat_schedule = {
+    "scheduled-heartbeat-every-minute": {
+        "task": "fastapi_tutorial.tasks.demo.scheduled_heartbeat",
+        "schedule": 60.0,
+    },
+}
+
 # uv run celery -A fastapi_tutorial.core.celery_app:celery_app worker --loglevel=INFO -Q emails
 # uv run celery -A fastapi_tutorial.core.celery_app:celery_app worker --loglevel=INFO -Q celery

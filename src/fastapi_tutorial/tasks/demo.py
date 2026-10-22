@@ -13,3 +13,7 @@ def add_numbers(a: int, b: int) -> int:
 )
 def divide_numbers(a: int, b: int) -> float:
     return a / b
+
+@celery_app.task
+def scheduled_heartbeat() -> None:
+    print("Scheduled task executed!")

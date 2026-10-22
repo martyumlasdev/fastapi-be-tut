@@ -13,6 +13,6 @@ from fastapi_tutorial.services.email import send_email
 def send_email_task(
     recipient: str,
     subject: str,
-    body: str,
+    body: str,j
 ) -> None:
     asyncio.run(send_email(recipient, subject, body))
