@@ -18,4 +18,7 @@ celery_app.conf.update(
 )
 
 
-celery_app.conf.imports = ("fastapi_tutorial.tasks",)
+celery_app.conf.imports = (  
+    "fastapi_tutorial.tasks.demo",
+    "fastapi_tutorial.tasks.email",
+)

@@ -2,7 +2,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from fastapi_tutorial.core.celery_app import celery_app
-from fastapi_tutorial.tasks import add_numbers, divide_numbers
+from fastapi_tutorial.tasks.demo import add_numbers, divide_numbers
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
