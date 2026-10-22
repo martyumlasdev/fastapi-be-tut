@@ -4,7 +4,11 @@ from fastapi_tutorial.core.celery_app import celery_app
 from fastapi_tutorial.services.email import send_email
 
 
-@celery_app.task
+@celery_app.task(
+    autoretry_for=(Exception,),
+    retry_kwargs={"max_retries": 3},
+    retry_backoff=True,
+)
 def send_email_task(
     recipient: str,
     subject: str,

@@ -26,6 +26,7 @@ from fastapi_tutorial.services.email_tokens import (
     create_email_verification_token,
     verify_email_verification_token,
 )
+from fastapi_tutorial.tasks.email import send_email_task
 
 serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
 
@@ -235,8 +236,19 @@ def forgot_password(
         f"/reset-password?token={token}"
     )
 
-    background_tasks.add_task(
-        send_email,
+    # background_tasks.add_task(
+    #     send_email,
+    #     recipient=user.email,
+    #     subject="Reset your password",
+    #     body=(
+    #         "<h1>Reset your password</h1>"
+    #         "<p>Click the link below to reset your password.</p>"
+    #         f'<p><a href="{reset_url}">Reset password</a></p>'
+    #         "<p>This link expires in 30 minutes.</p>"
+    #     ),
+    # )
+
+    send_email_task.delay(
         recipient=user.email,
         subject="Reset your password",
         body=(
