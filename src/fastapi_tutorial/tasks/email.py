@@ -5,6 +5,7 @@ from fastapi_tutorial.services.email import send_email
 
 
 @celery_app.task(
+    queue="emails",
     autoretry_for=(Exception,),
     retry_kwargs={"max_retries": 3},
     retry_backoff=True,

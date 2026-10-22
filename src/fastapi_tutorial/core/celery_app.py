@@ -1,5 +1,6 @@
 
 from celery import Celery
+from kombu import Queue
 
 from fastapi_tutorial.core.config import settings
 
@@ -17,8 +18,17 @@ celery_app.conf.update(
     enable_utc=True,
 )
 
+celery_app.conf.task_queues = (
+    Queue("celery"),
+    Queue("emails"),
+)
+
+celery_app.conf.task_default_queue = "celery"
 
 celery_app.conf.imports = (  
     "fastapi_tutorial.tasks.demo",
     "fastapi_tutorial.tasks.email",
 )
+
+# uv run celery -A fastapi_tutorial.core.celery_app:celery_app worker --loglevel=INFO -Q emails
+# uv run celery -A fastapi_tutorial.core.celery_app:celery_app worker --loglevel=INFO -Q celery
