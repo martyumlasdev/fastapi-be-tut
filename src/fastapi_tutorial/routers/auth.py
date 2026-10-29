@@ -26,6 +26,7 @@ from fastapi_tutorial.services.email_tokens import (
     create_email_verification_token,
     verify_email_verification_token,
 )
+from fastapi_tutorial.services.notifications import queue_email_notification
 from fastapi_tutorial.tasks.email import send_email_task
 
 serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
@@ -187,7 +188,7 @@ def register(
 
 
 
-    send_email_task.delay(
+    queue_email_notification(
         recipient=new_user.email,
         subject="Verify your email",
         body=(
@@ -196,7 +197,6 @@ def register(
             f'<p><a href="{verification_url}">Verify email</a></p>'
         ),
     )
-
 
     return {
         "message": "Registration successful. Please check your email.",
@@ -262,7 +262,7 @@ def forgot_password(
     #     ),
     # )
 
-    send_email_task.delay(
+    queue_email_notification(
         recipient=user.email,
         subject="Reset your password",
         body=(
