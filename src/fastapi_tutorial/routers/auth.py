@@ -174,8 +174,20 @@ def register(
     #     ),
     # )
 
-    background_tasks.add_task(
-        send_email,
+    # background_tasks.add_task(
+    #     send_email,
+    #     recipient=new_user.email,
+    #     subject="Verify your email",
+    #     body=(
+    #         "<h1>Verify your email</h1>"
+    #         "<p>Please click the link below to verify your account.</p>"
+    #         f'<p><a href="{verification_url}">Verify email</a></p>'
+    #     ),
+    # )
+
+
+
+    send_email_task.delay(
         recipient=new_user.email,
         subject="Verify your email",
         body=(
@@ -184,6 +196,8 @@ def register(
             f'<p><a href="{verification_url}">Verify email</a></p>'
         ),
     )
+
+
     return {
         "message": "Registration successful. Please check your email.",
     }
