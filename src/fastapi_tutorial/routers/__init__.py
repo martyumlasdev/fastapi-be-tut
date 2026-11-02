@@ -4,6 +4,7 @@ from fastapi_tutorial.routers import email_test
 from fastapi_tutorial.routers.admin_rbac import router as admin_rbac_router
 from fastapi_tutorial.routers.auth import router as auth_router
 from fastapi_tutorial.routers.email_test import router as email_test_router
+from fastapi_tutorial.routers.notifications import router as notification_router
 from fastapi_tutorial.routers.posts_authenticated import (
     router as authenticated_posts_router,
 )
@@ -20,3 +21,4 @@ api_router.include_router(auth_router)
 api_router.include_router(admin_rbac_router)
 api_router.include_router(email_test_router)
 api_router.include_router(tasks_router)
+api_router.include_router(notification_router)

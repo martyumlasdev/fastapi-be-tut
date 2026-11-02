@@ -110,6 +110,11 @@ class User(Base):
         nullable=False,
     )
 
+    notifications: Mapped[list["Notification"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+
 
 class Post(Base):
     __tablename__ = "posts" 
@@ -271,3 +276,32 @@ class ImageAttachment(Base):
     position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
 
     image: Mapped["Image"] = relationship(back_populates="attachments")
+
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id"),
+        index=True,
+    )
+    title: Mapped[str] = mapped_column(String(200))
+    message: Mapped[str] = mapped_column(Text)
+    is_read: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default="0",
+        nullable=False,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    user: Mapped["User"] = relationship(
+        back_populates="notifications",
+    )
+

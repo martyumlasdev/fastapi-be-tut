@@ -1,4 +1,4 @@
-import datetime
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr
 
@@ -40,7 +40,7 @@ class Post(BaseModel):
     content: str
     published: bool = True
     user: UserSummary
-    created_at: datetime.datetime | None = None
+    created_at: datetime | None = None
     cover_image_url: str | None = None
 
 
@@ -108,3 +108,16 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     token: str
     new_password: str
+
+class NotificationResponse(BaseModel):
+    id: int
+    title: str
+    message: str
+    is_read: bool
+    created_at: datetime | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class NotificationReadResponse(BaseModel):
+    message: str

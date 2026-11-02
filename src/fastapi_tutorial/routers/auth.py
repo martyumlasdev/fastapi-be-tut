@@ -26,6 +26,7 @@ from fastapi_tutorial.services.email_tokens import (
     create_email_verification_token,
     verify_email_verification_token,
 )
+from fastapi_tutorial.services.notification_records import create_notification
 from fastapi_tutorial.services.notifications import queue_email_notification
 from fastapi_tutorial.tasks.email import send_email_task
 
@@ -158,6 +159,13 @@ def register(
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
+
+    create_notification(
+        db,
+        user_id=new_user.id,
+        title="Welcome!",
+        message="Your account has been created. Please verify your email address.",
+    )
 
     token = create_email_verification_token(new_user.id)
     verification_url = (
