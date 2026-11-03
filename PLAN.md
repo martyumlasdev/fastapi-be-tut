@@ -38,6 +38,11 @@ The roadmap is ordered by **implementation dependencies**, so each topic builds 
 * [x] Lifespan / startup & shutdown
 * [x] Alembic migrations
 * [x] Seeders & factories
+* [ ] PostgreSQL setup and configuration
+* [ ] Migrate the application from SQLite to PostgreSQL
+* [ ] Verify Alembic migrations against PostgreSQL
+* [ ] Verify existing relationships, constraints, and queries 
+* [ ] SQLAlchemy ORM Events (Laravel model observer equivalent)
 
 ### Goal
 
@@ -69,10 +74,10 @@ File uploads are mostly independent of email, so they are introduced first.
 
 ## Phase 5 — Background Processing
 
-* [ ] FastAPI `BackgroundTasks`
-* [ ] Task queues
-* [ ] Queue workers
-* [ ] Notifications
+* [x] FastAPI `BackgroundTasks`
+* [x] Task queues
+* [x] Queue workers
+* [x] Notifications
 
 ### Dependency
 
@@ -181,6 +186,9 @@ Real-time notification
 * [ ] AWS deployment
 * [ ] Monitoring / health checks
 * [ ] Production deployment workflow
+* [ ] Production PostgreSQL configuration
+* [ ] Production database credentials and environment variables
+* [ ] Database backups and recovery
 
 ---
 

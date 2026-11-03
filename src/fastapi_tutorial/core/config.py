@@ -34,4 +34,7 @@ class Settings(BaseSettings):
     SMTP_USE_CREDENTIALS: bool = False
     SMTP_VALIDATE_CERTS: bool = False
 
+    DATABASE_URL: str
+
+
 settings = Settings()
