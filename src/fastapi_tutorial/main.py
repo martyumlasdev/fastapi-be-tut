@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi_pagination import add_pagination
 
+import fastapi_tutorial.events
 from fastapi_tutorial.core.config import MEDIA_ROOT
 from fastapi_tutorial.db import Base, engine
 from fastapi_tutorial.routers import api_router
