@@ -109,6 +109,19 @@ User verifies account
 
 ---
 
+## authentication-hardening
+
+* [ ] Authentication architecture review
+* [ ] Database-backed user sessions
+* [ ] Access and refresh token implementation
+* [ ] Refresh token rotation and reuse detection
+* [ ] Logout and session revocation
+* [ ] Password and email token hardening
+* [ ] Frontend integration and security configuration
+* [ ] Swagger verification
+
+---
+
 ## Phase 6 — Performance & Abuse Protection
 
 * [ ] Rate limiting

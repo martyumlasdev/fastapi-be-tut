@@ -47,7 +47,7 @@ def get_current_user(
 
         user_id = payload.get("sub")
 
-        if user_id is None:
+        if not isinstance(user_id, str) or not user_id.isdigit():
             raise credentials_exception
 
     except InvalidTokenError:
@@ -57,6 +57,12 @@ def get_current_user(
 
     if user is None:
         raise credentials_exception
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account is inactive.",
+        )
 
     return user
 
