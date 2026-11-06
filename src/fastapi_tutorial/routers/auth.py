@@ -1,7 +1,16 @@
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    status,
+)
 from fastapi.security import OAuth2PasswordRequestForm
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from sqlalchemy import select
@@ -21,6 +30,7 @@ from fastapi_tutorial.security import (
     get_password_hash,
     verify_password,
 )
+from fastapi_tutorial.services.auth_sessions import create_user_session
 from fastapi_tutorial.services.email import send_email
 from fastapi_tutorial.services.email_tokens import (
     create_email_verification_token,
@@ -41,26 +51,26 @@ router = APIRouter(
 @router.post("/login")
 def login(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    request: Request,
+    response: Response,
     db: DBSession,
 ):
+
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Incorrect email or password",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
     user = db.scalar(
         select(User).where(User.email == form_data.username)
     )
 
-    if user is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
-        )
-
-    if not verify_password(
+    if user is None or not verify_password(
         form_data.password,
         user.password_hash,
     ):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
-        )
+        raise credentials_exception
 
     if not user.is_active:
         raise HTTPException(
@@ -73,21 +83,38 @@ def login(
             status_code=403,
             detail="Please verify your email before logging in.",
         )
+    
+    user_session, refresh_token = create_user_session(
+        db=db,
+        user=user,
+        user_agent=request.headers.get("user-agent"),
+        ip_address=request.client.host if request.client else None,
+    )
 
     access_token = create_access_token(
-        data={"sub": str(user.id)},
+        data={
+            "sub": str(user.id), 
+            "sid": str(user_session.id)
+        },
         expires_delta=timedelta(
             minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
         ),
+    )
+    
+    response.set_cookie(
+        key="refresh_token",
+        value=refresh_token,
+        httponly=True,
+        secure=False,  # Local HTTP development only
+        samesite="lax",
+        path="/auth",
+        max_age=7 * 24 * 60 * 60,
     )
 
     return {
         "access_token": access_token,
         "token_type": "bearer",
-        "roles": [
-            role.name
-            for role in user.roles
-        ],
+        "roles": [role.name for role in user.roles],
     }
 
 @router.get("/verify-email")

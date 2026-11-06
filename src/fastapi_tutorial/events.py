@@ -1,8 +1,13 @@
 from sqlalchemy import event, inspect
 from sqlalchemy.orm import Session
 
-from fastapi_tutorial.models import AuditLog, Post
+from fastapi_tutorial.models import AuditLog, Post, RefreshToken, UserSession
 
+AUDIT_EXCLUDED_MODELS = (
+    AuditLog,
+    UserSession,
+    RefreshToken,
+)
 
 def json_safe(value):
     if value is None or isinstance(value, (str, int, float, bool)):
@@ -17,7 +22,7 @@ def capture_model_changes(session, flush_context, instances):
 
     # New records
     for obj in session.new:
-        if isinstance(obj, AuditLog):
+        if isinstance(obj, AUDIT_EXCLUDED_MODELS):
             continue
 
         mapper = inspect(obj).mapper
@@ -35,7 +40,7 @@ def capture_model_changes(session, flush_context, instances):
 
     # Updated records
     for obj in session.dirty:
-        if isinstance(obj, AuditLog):
+        if isinstance(obj, AUDIT_EXCLUDED_MODELS):
             continue
 
         if not session.is_modified(obj, include_collections=False):
@@ -63,7 +68,7 @@ def capture_model_changes(session, flush_context, instances):
 
     # Deleted records
     for obj in session.deleted:
-        if isinstance(obj, AuditLog):
+        if isinstance(obj, AUDIT_EXCLUDED_MODELS):
             continue
 
         mapper = inspect(obj).mapper
