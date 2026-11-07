@@ -1,4 +1,6 @@
+from datetime import datetime, timezone
 from typing import Annotated
+from uuid import UUID
 
 import jwt
 from fastapi import Depends, Header, HTTPException, Query, status
@@ -8,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from fastapi_tutorial.core.config import settings
 from fastapi_tutorial.db import get_db
-from fastapi_tutorial.models import User
+from fastapi_tutorial.models import User, UserSession
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
@@ -43,18 +45,30 @@ def get_current_user(
             token,
             settings.SECRET_KEY,
             algorithms=[settings.ALGORITHM],
+            options={"require": ["sub", "sid", "exp"]},
         )
 
         user_id = payload.get("sub")
+        session_id = UUID(payload["sid"])
 
         if not isinstance(user_id, str) or not user_id.isdigit():
             raise credentials_exception
 
-    except InvalidTokenError:
+    except (InvalidTokenError, ValueError, TypeError, KeyError):
+        raise credentials_exception
+
+    user_session = db.get(UserSession, session_id)
+
+    if (
+        user_session is None
+        or user_session.user_id != int(user_id)
+        or user_session.revoked_at is not None
+        or user_session.expires_at <= datetime.now(timezone.utc)
+    ):
         raise credentials_exception
 
     user = db.get(User, int(user_id))
-
+    
     if user is None:
         raise credentials_exception
 

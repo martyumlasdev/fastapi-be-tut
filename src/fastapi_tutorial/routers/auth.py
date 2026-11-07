@@ -4,9 +4,9 @@ from typing import Annotated
 from fastapi import (
     APIRouter,
     BackgroundTasks,
+    Cookie,
     Depends,
     HTTPException,
-    Query,
     Request,
     Response,
     status,
@@ -30,7 +30,10 @@ from fastapi_tutorial.security import (
     get_password_hash,
     verify_password,
 )
-from fastapi_tutorial.services.auth_sessions import create_user_session
+from fastapi_tutorial.services.auth_sessions import (
+    create_user_session,
+    rotate_refresh_token,
+)
 from fastapi_tutorial.services.email import send_email
 from fastapi_tutorial.services.email_tokens import (
     create_email_verification_token,
@@ -351,3 +354,45 @@ def reset_password(
     db.commit()
 
     return {"message": "Password reset successfully."}
+
+@router.post("/refresh")
+def refresh_access_token(
+    response: Response,
+    db: DBSession,
+    refresh_token: Annotated[str | None, Cookie()] = None,
+):
+    if not refresh_token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing refresh token",
+        )
+
+    user_session, new_refresh_token = rotate_refresh_token(
+        db=db,
+        raw_token=refresh_token,
+    )
+
+    access_token = create_access_token(
+        data={
+            "sub": str(user_session.user_id),
+            "sid": str(user_session.id),
+        },
+        expires_delta=timedelta(
+            minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
+        ),
+    )
+
+    response.set_cookie(
+        key="refresh_token",
+        value=new_refresh_token,
+        httponly=True,
+        secure=False,  # Local HTTP only
+        samesite="lax",
+        path="/auth",
+        max_age=7 * 24 * 60 * 60,
+    )
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+    }
