@@ -46,6 +46,7 @@ from fastapi_tutorial.services.email_tokens import (
 from fastapi_tutorial.services.notification_records import create_notification
 from fastapi_tutorial.services.notifications import queue_email_notification
 from fastapi_tutorial.tasks.email import send_email_task
+from fastapi_tutorial.security_csrf import require_trusted_origin
 
 serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
 
@@ -364,6 +365,7 @@ def refresh_access_token(
     response: Response,
     db: DBSession,
     refresh_token: Annotated[str | None, Cookie()] = None,
+    _: None = Depends(require_trusted_origin),
 ):
     if not refresh_token:
         raise HTTPException(
