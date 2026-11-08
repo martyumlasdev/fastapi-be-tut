@@ -1,6 +1,8 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Annotated
+from uuid import UUID
 
+import jwt
 from fastapi import (
     APIRouter,
     BackgroundTasks,
@@ -18,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from fastapi_tutorial.core.config import settings
 from fastapi_tutorial.db import get_db
-from fastapi_tutorial.dependencies import DBSession
+from fastapi_tutorial.dependencies import CurrentUser, DBSession, oauth2_scheme
 from fastapi_tutorial.models import Role, User
 from fastapi_tutorial.schema import (
     ForgotPasswordRequest,
@@ -32,6 +34,8 @@ from fastapi_tutorial.security import (
 )
 from fastapi_tutorial.services.auth_sessions import (
     create_user_session,
+    revoke_all_user_sessions,
+    revoke_session,
     rotate_refresh_token,
 )
 from fastapi_tutorial.services.email import send_email
@@ -389,10 +393,68 @@ def refresh_access_token(
         secure=False,  # Local HTTP only
         samesite="lax",
         path="/auth",
-        max_age=7 * 24 * 60 * 60,
+        max_age=max(
+            0,
+            int(
+                (
+                    user_session.expires_at
+                    - datetime.now(timezone.utc)
+                ).total_seconds()
+            ),
+        )
     )
 
     return {
         "access_token": access_token,
         "token_type": "bearer",
     }
+
+@router.post("/logout")
+def logout(
+    response: Response,
+    current_user: CurrentUser,
+    token: Annotated[str, Depends(oauth2_scheme)],
+    db: DBSession,
+):
+    payload = jwt.decode(
+        token,
+        settings.SECRET_KEY,
+        algorithms=[settings.ALGORITHM],
+        options={"require": ["sub", "sid", "exp"]},
+    )
+
+    session_id = UUID(payload["sid"])
+
+    revoke_session(
+        db=db,
+        session_id=session_id,
+        user_id=current_user.id,
+    )
+
+    response.delete_cookie(
+        key="refresh_token",
+        path="/auth",
+        samesite="lax",
+    )
+
+    return {"message": "Logged out successfully"}
+
+
+@router.post("/logout-all")
+def logout_all(
+    response: Response,
+    current_user: CurrentUser,
+    db: DBSession,
+):
+    revoke_all_user_sessions(
+        db=db,
+        user_id=current_user.id,
+    )
+
+    response.delete_cookie(
+        key="refresh_token",
+        path="/auth",
+        samesite="lax",
+    )
+
+    return {"message": "Logged out from all devices"}
