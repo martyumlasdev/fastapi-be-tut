@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr
 
+from fastapi_tutorial.validators.password import StrongPassword
+
 
 class User(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -99,7 +101,7 @@ class RegisterUser(BaseModel):
     email: str
     first_name: str
     last_name: str
-    password: str
+    password: StrongPassword
 
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
@@ -107,7 +109,7 @@ class ForgotPasswordRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     token: str
-    new_password: str
+    new_password: StrongPassword
 
 class NotificationResponse(BaseModel):
     id: int
