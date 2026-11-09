@@ -16,6 +16,14 @@ AUDIT_EXCLUDED_MODELS = (
     PasswordResetToken,
 )
 
+AUDIT_SENSITIVE_FIELDS = frozenset({
+    "password_hash",
+    "token_hash",
+    "secret_key",
+    "access_token",
+    "refresh_token",
+})
+
 def json_safe(value):
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
@@ -42,6 +50,7 @@ def capture_model_changes(session, flush_context, instances):
                 attr.key: json_safe(getattr(obj, attr.key))
                 for attr in mapper.column_attrs
                 if attr.key != "id"
+                and attr.key not in AUDIT_SENSITIVE_FIELDS
             },
         })
 
@@ -57,6 +66,9 @@ def capture_model_changes(session, flush_context, instances):
         changes = {}
 
         for attr in state.mapper.column_attrs:
+            if attr.key in AUDIT_SENSITIVE_FIELDS:
+                continue
+
             history = state.attrs[attr.key].history
 
             if history.has_changes():
