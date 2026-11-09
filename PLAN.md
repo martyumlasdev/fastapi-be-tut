@@ -111,14 +111,14 @@ User verifies account
 
 ## authentication-hardening
 
-* [ ] Authentication architecture review
-* [ ] Database-backed user sessions
-* [ ] Access and refresh token implementation
-* [ ] Refresh token rotation and reuse detection
-* [ ] Logout and session revocation
-* [ ] Password and email token hardening
-* [ ] Frontend integration and security configuration
-* [ ] Swagger verification
+* [x] Authentication architecture review
+* [x] Database-backed user sessions
+* [x] Access and refresh token implementation
+* [x] Refresh token rotation and reuse detection
+* [x] Logout and session revocation
+* [x] Password and email token hardening
+* [x] Frontend integration and security configuration
+* [x] Swagger verification
 
 ---
 
@@ -182,7 +182,7 @@ Real-time notification
 * [ ] OpenAPI / API documentation
 * [ ] Security hardening
 * [ ] Input validation
-* [ ] Authentication hardening
+* [x] Authentication hardening
 * [ ] CORS / security configuration
 * [ ] Rate-limit hardening
 * [ ] Production secrets / configuration
