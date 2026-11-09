@@ -46,7 +46,7 @@ from fastapi_tutorial.services.email_tokens import (
 )
 from fastapi_tutorial.services.notification_records import create_notification
 from fastapi_tutorial.services.notifications import queue_email_notification
-from fastapi_tutorial.services.password_resets import create_password_reset_token
+from fastapi_tutorial.services.password_resets import create_password_reset_token, reset_password_with_token
 from fastapi_tutorial.tasks.email import send_email_task
 
 serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
@@ -330,49 +330,15 @@ def reset_password(
     request: ResetPasswordRequest,
     db: DBSession,
 ):
-    try:
-        user_id = verify_password_reset_token(request.token)
-    except SignatureExpired:
-        raise HTTPException(
-            status_code=400,
-            detail="Password reset link has expired.",
-        )
-    except BadSignature:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid password reset link.",
-        )
-
-    user = db.scalar(
-        select(User).where(User.id == user_id)
+    reset_password_with_token(
+        db=db,
+        raw_token=request.token,
+        new_password=request.new_password,
     )
 
-    if user is None:
-        raise HTTPException(
-            status_code=404,
-            detail="User not found.",
-        )
-
-    # user.password_hash = get_password_hash(
-    #     request.new_password
-    # )
-
-    # db.commit()
-
-    user.password_hash = get_password_hash(request.new_password)
-
-    db.execute(
-        update(UserSession)
-        .where(
-            UserSession.user_id == user.id,
-            UserSession.revoked_at.is_(None),
-        )
-        .values(revoked_at=datetime.now(timezone.utc))
-    )
-
-    db.commit()
-
-    return {"message": "Password reset successfully."}
+    return {
+        "message": "Password reset successfully."
+    }
 
 @router.post("/refresh")
 def refresh_access_token(
