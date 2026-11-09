@@ -5,6 +5,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from fastapi_tutorial.core.config import settings
 from fastapi_tutorial.models import (
     RefreshToken,
     User,
@@ -14,8 +15,6 @@ from fastapi_tutorial.security import (
     generate_refresh_token,
     hash_refresh_token,
 )
-
-REFRESH_TOKEN_EXPIRE_DAYS = 7
 
 
 def create_user_session(
@@ -32,7 +31,7 @@ def create_user_session(
     """
 
     now = datetime.now(timezone.utc)
-    expires_at = now + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+    expires_at = now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
 
     # Generate a cryptographically secure opaque token.
     raw_refresh_token = generate_refresh_token()

@@ -46,7 +46,10 @@ from fastapi_tutorial.services.email_tokens import (
 )
 from fastapi_tutorial.services.notification_records import create_notification
 from fastapi_tutorial.services.notifications import queue_email_notification
-from fastapi_tutorial.services.password_resets import create_password_reset_token, reset_password_with_token
+from fastapi_tutorial.services.password_resets import (
+    create_password_reset_token,
+    reset_password_with_token,
+)
 from fastapi_tutorial.tasks.email import send_email_task
 
 serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
@@ -114,8 +117,8 @@ def login(
         key="refresh_token",
         value=refresh_token,
         httponly=True,
-        secure=False,  # Local HTTP development only
-        samesite="lax",
+        secure=settings.COOKIE_SECURE,
+        samesite=settings.COOKIE_SAMESITE,
         path="/auth",
         max_age=7 * 24 * 60 * 60,
     )
@@ -325,7 +328,11 @@ def forgot_password(
 
     return message
 
-@router.post("/reset-password")
+@router.post("/reset-password", responses={
+        400: {
+            "description": "Invalid, expired, or previously used reset token",
+        }
+    })
 def reset_password(
     request: ResetPasswordRequest,
     db: DBSession,
@@ -372,8 +379,8 @@ def refresh_access_token(
         key="refresh_token",
         value=new_refresh_token,
         httponly=True,
-        secure=False,  # Local HTTP only
-        samesite="lax",
+        secure=settings.COOKIE_SECURE,
+        samesite=settings.COOKIE_SAMESITE,
         path="/auth",
         max_age=max(
             0,

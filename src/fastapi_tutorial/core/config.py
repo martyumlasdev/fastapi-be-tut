@@ -1,5 +1,7 @@
 from pathlib import Path
+from typing import Literal, Self
 
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 MEDIA_ROOT = Path("media")
@@ -14,7 +16,7 @@ class Settings(BaseSettings):
 
     SECRET_KEY: str
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int
+    # ACCESS_TOKEN_EXPIRE_MINUTES: int
     API_BASE_URL: str 
     FRONTEND_BASE_URL: str 
     STORAGE_DISK: str = "local"
@@ -36,5 +38,41 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str
 
+    APP_ENV: str
+
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=15, ge=1)
+    REFRESH_TOKEN_EXPIRE_DAYS: int = Field(default=7, ge=1)
+    PASSWORD_RESET_EXPIRE_MINUTES: int = Field(default=30, ge=1)
+
+    COOKIE_SECURE: bool = False
+    COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
+
+
+    @model_validator(mode="after")
+    def validate_production_security(self) -> Self:
+        if self.APP_ENV != "production":
+            return self
+
+        if not self.COOKIE_SECURE:
+            raise ValueError(
+                "COOKIE_SECURE must be enabled in production"
+            )
+
+        if len(self.SECRET_KEY) < 32:
+            raise ValueError(
+                "SECRET_KEY must contain at least 32 characters"
+            )
+
+        if not self.FRONTEND_BASE_URL.startswith("https://"):
+            raise ValueError(
+                "FRONTEND_BASE_URL must use HTTPS in production"
+            )
+
+        if self.COOKIE_SAMESITE == "none" and not self.COOKIE_SECURE:
+            raise ValueError(
+                "SameSite=None requires Secure cookies"
+            )
+
+        return self
 
 settings = Settings()

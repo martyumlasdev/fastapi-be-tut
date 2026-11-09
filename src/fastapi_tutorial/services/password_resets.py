@@ -4,6 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from fastapi_tutorial.core.config import settings
 from fastapi_tutorial.models import PasswordResetToken, User, UserSession
 from fastapi_tutorial.security import (
     generate_refresh_token,
@@ -11,7 +12,7 @@ from fastapi_tutorial.security import (
     hash_refresh_token,
 )
 
-PASSWORD_RESET_EXPIRE_MINUTES = 30
+# PASSWORD_RESET_EXPIRE_MINUTES = 30
 
 
 def create_password_reset_token(
@@ -26,7 +27,7 @@ def create_password_reset_token(
         user_id=user.id,
         token_hash=hash_refresh_token(raw_token),
         expires_at=now + timedelta(
-            minutes=PASSWORD_RESET_EXPIRE_MINUTES
+            minutes=settings.PASSWORD_RESET_EXPIRE_MINUTES
         ),
     )
 
