@@ -41,31 +41,26 @@ def reset_password_with_token(
     raw_token: str,
     new_password: str,
 ) -> None:
-    now = datetime.now(timezone.utc)
     token_hash = hash_refresh_token(raw_token)
 
     try:
-        token = db.scalar(
-            select(PasswordResetToken)
-            .where(PasswordResetToken.token_hash == token_hash)
-            .with_for_update()
+        # Initial lookup to identify the user.
+        token_record = db.scalar(
+            select(PasswordResetToken).where(
+                PasswordResetToken.token_hash == token_hash
+            )
         )
 
-        if token is None:
+        if token_record is None:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid or expired password reset token",
             )
 
-        if token.used_at is not None or token.expires_at <= now:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid or expired password reset token",
-            )
-
+        # Serialize all password resets for this user.
         user = db.scalar(
             select(User)
-            .where(User.id == token.user_id)
+            .where(User.id == token_record.user_id)
             .with_for_update()
         )
 
@@ -75,17 +70,30 @@ def reset_password_with_token(
                 detail="Invalid or expired password reset token",
             )
 
-        # user.password_hash = get_password_hash(new_password)
-        # token.used_at = datetime.now(timezone.utc)
+        # Re-read token after obtaining the user lock.
+        token = db.scalar(
+            select(PasswordResetToken)
+            .where(PasswordResetToken.id == token_record.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
 
-        reset_at = datetime.now(timezone.utc)
+        now = datetime.now(timezone.utc)
+
+        if (
+            token is None
+            or token.used_at is not None
+            or token.expires_at <= now
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid or expired password reset token",
+            )
 
         user.password_hash = get_password_hash(new_password)
+        token.used_at = now
 
-        # Consume the submitted token.
-        token.used_at = reset_at
-
-        # Invalidate all other outstanding reset tokens.
+        # Invalidate all other reset tokens.
         db.execute(
             update(PasswordResetToken)
             .where(
@@ -93,16 +101,17 @@ def reset_password_with_token(
                 PasswordResetToken.id != token.id,
                 PasswordResetToken.used_at.is_(None),
             )
-            .values(used_at=reset_at)
+            .values(used_at=now)
         )
 
+        # Revoke all existing sessions.
         db.execute(
             update(UserSession)
             .where(
                 UserSession.user_id == user.id,
                 UserSession.revoked_at.is_(None),
             )
-            .values(revoked_at=token.used_at)
+            .values(revoked_at=now)
         )
 
         db.commit()
