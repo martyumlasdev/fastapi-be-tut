@@ -23,17 +23,21 @@ reset, and how protected routes consume the authenticated user.
 | Refresh rotation | One-time-use tokens with reuse detection |
 | Authorization | RBAC (`users` → `roles` → `permissions`) |
 | Email verification | Signed, time-limited token (itsdangerous) |
-| Password reset | Signed, time-limited token (itsdangerous) |
-| Logout / revocation API | Not implemented yet |
+| Password reset | Hashed, one-time, expiring token in the database |
+| Logout / revocation | `POST /auth/logout`, `POST /auth/logout-all` |
+| Refresh CSRF protection | Trusted `Origin`/`Referer` + `Sec-Fetch-Site` check |
+| Access token session check | JWT `sid` validated against `user_sessions` on every request |
 
 Core files:
 
 - `src/fastapi_tutorial/routers/auth.py` — auth endpoints
 - `src/fastapi_tutorial/security.py` — hashing and token primitives
-- `src/fastapi_tutorial/services/auth_sessions.py` — sessions and rotation
+- `src/fastapi_tutorial/security_csrf.py` — trusted-origin check for refresh
+- `src/fastapi_tutorial/services/auth_sessions.py` — sessions, rotation, revocation
+- `src/fastapi_tutorial/services/password_resets.py` — reset tokens and reset flow
 - `src/fastapi_tutorial/dependencies.py` — bearer extraction and current user
 - `src/fastapi_tutorial/core/rbac.py` — permission checks
-- `src/fastapi_tutorial/models.py` — `User`, `UserSession`, `RefreshToken`, RBAC
+- `src/fastapi_tutorial/models.py` — `User`, `UserSession`, `RefreshToken`, `PasswordResetToken`, RBAC
 - `src/fastapi_tutorial/core/config.py` — auth-related settings
 
 ---
@@ -125,6 +129,19 @@ one used.
 
 Relationship: a user has many sessions; a session has many refresh tokens.
 
+### `PasswordResetToken`
+
+One row per requested password reset. The raw token is never stored.
+
+| Field | Purpose |
+|---|---|
+| `id` | Primary key |
+| `user_id` | Requesting user |
+| `token_hash` | SHA-256 hash of the raw reset token |
+| `created_at` | Issue time |
+| `expires_at` | `PASSWORD_RESET_EXPIRE_MINUTES` after issuance |
+| `used_at` | Set when the token is consumed |
+
 ---
 
 ## 4. Authentication flows
@@ -185,19 +202,25 @@ Login is blocked until the email is verified.
 
 ### 4.4 Refresh cookie
 
-Set by both `/auth/login` and `/auth/refresh`:
+Set by `/auth/login` and rotated by `/auth/refresh`:
 
 | Attribute | Value |
 |---|---|
 | `key` | `refresh_token` |
 | `httponly` | `true` |
-| `secure` | `false` (local HTTP development only) |
-| `samesite` | `lax` |
+| `secure` | `settings.COOKIE_SECURE` (`false` for local HTTP) |
+| `samesite` | `settings.COOKIE_SAMESITE` (default `lax`) |
 | `path` | `/auth` |
-| `max_age` | 7 days |
+| `max_age` | Remaining lifetime of the `UserSession` (max 7 days) |
 
 Because `path=/auth`, browsers only send it to `/auth/*` endpoints, so the
 refresh cookie is not exposed to the rest of the API or to JavaScript.
+
+For the browser to send this cookie, the frontend and API must be **same-site**.
+With `SameSite=Lax` on local HTTP, use `localhost` for both
+(e.g. `http://localhost:3000` and `http://localhost:8001`; different ports are
+still same-site). `http://127.0.0.1` and `http://localhost` are different
+sites and will not share the cookie.
 
 ### 4.5 Authenticated requests
 
@@ -210,35 +233,48 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 `get_current_user()`:
 
 1. Reads the `Authorization: Bearer <jwt>` header.
-2. Decodes the JWT with `SECRET_KEY` and `ALGORITHM`.
-3. Requires `sub` to be a digit string.
-4. Loads the user; missing user → `401`.
-5. `is_active=False` → `403`.
+2. Decodes the JWT with `SECRET_KEY` and `ALGORITHM`, requiring `sub`, `sid`,
+   and `exp` claims.
+3. Parses `sid` as a UUID and loads the `UserSession`.
+4. Rejects if the session is missing, belongs to a different user, is revoked,
+   or is expired → `401`.
+5. Loads the user; missing user → `401`.
+6. `is_active=False` → `403`.
 
 The resulting `User` is exposed as the `CurrentUser` dependency. Routes that
 need the caller use it or `require_permission(...)`.
 
-> Note: `get_current_user()` does **not** currently check `sid` against
-> `user_sessions.revoked_at`, nor re-check `is_email_verified`. See
-> [Known gaps](#known-gaps).
+Because revocations are checked on every request, a logged-out or
+reuse-detected session's access token stops working immediately instead of
+waiting for `exp`.
 
 ### 4.6 Refresh rotation
 
-`POST /auth/refresh` reads the `refresh_token` cookie and calls
-`rotate_refresh_token()`:
+`POST /auth/refresh` first passes `require_trusted_origin`:
 
-1. Hash the presented token and select the `RefreshToken` row `FOR UPDATE`.
-2. Lock the related `UserSession` `FOR UPDATE` to serialize concurrent refreshes.
-3. Invalid token → `401` "Invalid refresh token".
-4. Missing session → `401` "Invalid session".
-5. **Reuse detection**: if `used_at` is already set, revoke the session
+- Rejects `Sec-Fetch-Site: cross-site` → `403`.
+- Requires `Origin` (or `Referer`) to equal `FRONTEND_BASE_URL` → `403`
+  otherwise.
+- Requests without either header are rejected → `403`.
+
+It then reads the `refresh_token` cookie and calls `rotate_refresh_token()`:
+
+1. Look up the `RefreshToken` by hash.
+2. Lock the related `UserSession` `FOR UPDATE` first.
+3. Lock the token row `FOR UPDATE` and re-read its current state (consistent
+   lock ordering prevents deadlocks).
+4. Invalid token → `401` "Invalid refresh token".
+5. Missing session → `401` "Invalid session".
+6. **Reuse detection**: if `used_at` is already set, revoke the session
    (`revoked_at = now`) and return `401` "Refresh token reuse detected; session
    revoked".
-6. Reject if the session or token is revoked or expired.
-7. Re-check the user is present, active, and email-verified.
-8. Issue a new opaque refresh token, mark the old one `used_at` and
+7. Reject if the session or token is revoked or expired.
+8. Re-check the user is present, active, and email-verified.
+9. Issue a new opaque refresh token, mark the old one `used_at` and
    `replaced_by_id = new token`, update `last_used_at`.
-9. Set the new refresh cookie and return a new access token (same `sub` + `sid`).
+10. Any exception rolls back the transaction.
+11. Set the new refresh cookie and return a new access token (same `sub` + `sid`)
+    plus the user's roles.
 
 This means every refresh consumes the previous token. Presenting a consumed
 token is treated as theft and kills the whole session.
@@ -248,19 +284,31 @@ token is treated as theft and kills the whole session.
 `POST /auth/forgot-password` (`ForgotPasswordRequest`: `email`)
 
 - Always returns the same message to prevent account enumeration.
-- If the user exists, creates an itsdangerous token salted with
-  `password-reset` (max age **1800 seconds / 30 minutes**), builds a
-  `FRONTEND_BASE_URL/reset-password?token=...` link, and queues the email.
+- If the user exists, generates an opaque random token, stores only its SHA-256
+  hash in `password_reset_tokens` with `PASSWORD_RESET_EXPIRE_MINUTES` (default
+  30) expiry, builds a `FRONTEND_BASE_URL/reset-password?token=...` link, and
+  queues the email.
 
 `POST /auth/reset-password` (`ResetPasswordRequest`: `token`, `new_password`)
 
-- `SignatureExpired` → `400` expired.
-- `BadSignature` → `400` invalid.
-- Unknown user → `404`.
-- Otherwise rehashes and saves the new password.
+- Unknown, expired, or already-used token → `400` (same generic message).
+- Locks the user, then re-reads and locks the token to serialize concurrent
+  requests.
+- Rehashes and saves the new password.
+- Marks the token used and invalidates every other outstanding reset token for
+  that user.
+- Revokes **all** existing user sessions, forcing re-login everywhere.
+- Any exception rolls back the transaction.
 
-> Note: reset tokens are not stored or marked used, so a token can be replayed
-> within its 30-minute window. Existing sessions are not revoked on reset.
+### 4.8 Logout
+
+`POST /auth/logout` requires a valid access token (`CurrentUser`). It decodes
+`sid` from the bearer token, revokes that session, and deletes the refresh
+cookie.
+
+`POST /auth/logout-all` requires a valid access token and revokes every active
+session for the authenticated user. Both endpoints return a message; the
+refresh cookie is cleared in either case.
 
 ---
 
@@ -283,8 +331,10 @@ exists, otherwise raises `403` "Permission denied".
 
 | Router | Protection |
 |---|---|
-| `POST /auth/*` | Public (login/register/refresh/reset) |
-| `GET /auth/verify-email` | Public (signed token) |
+| `POST /auth/{register,login,forgot-password,reset-password}` | Public |
+| `POST /auth/refresh` | Refresh cookie + trusted origin |
+| `POST /auth/{logout,logout-all}` | Bearer (`CurrentUser`) |
+| `GET /auth/verify-email` | Signed token |
 | `GET /posts`, `GET /posts/{id}` | Public |
 | `GET/POST/PUT/DELETE /my/posts` | `CurrentUser` + `post.*` permissions |
 | `GET/POST/PUT/DELETE /users` | `user.*` permissions |
@@ -293,8 +343,9 @@ exists, otherwise raises `403` "Permission denied".
 | `GET /health`, `GET /` | Public |
 | `/tasks/*`, `/email-test/send` | Public (see gaps) |
 
-`CurrentUser` alone enforces a valid bearer token and an active account.
-`require_permission` additionally enforces fine-grained capabilities.
+`CurrentUser` alone enforces a valid bearer token, an existing unrevoked
+session, and an active account. `require_permission` additionally enforces
+fine-grained capabilities.
 
 ---
 
@@ -306,17 +357,24 @@ Auth-relevant settings in `core/config.py` (values from `.env`):
 |---|---|
 | `SECRET_KEY` | JWT signing and itsdangerous signing |
 | `ALGORITHM` | JWT algorithm, default `HS256` |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Access token lifetime |
+| `APP_ENV` | Enables production security validation when `production` |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Access token lifetime (default 15) |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | Session/refresh lifetime (default 7) |
+| `PASSWORD_RESET_EXPIRE_MINUTES` | Reset token lifetime (default 30) |
+| `COOKIE_SECURE` | Adds `Secure` to the refresh cookie |
+| `COOKIE_SAMESITE` | `lax`, `strict`, or `none`; `none` requires `Secure` |
 | `API_BASE_URL` | Base URL used in verification links |
-| `FRONTEND_BASE_URL` | Base URL used in password-reset links |
+| `FRONTEND_BASE_URL` | Trusted origin, reset links, verification UI |
 | `DATABASE_URL` | Persistent store for users/sessions/tokens |
 
-Refresh/session lifetime is a constant: `REFRESH_TOKEN_EXPIRE_DAYS = 7` in
-`services/auth_sessions.py`. Email-verification max age (3600s) and
-password-reset max age (1800s) are function defaults.
+When `APP_ENV=production`, startup fails unless `COOKIE_SECURE=true`,
+`SECRET_KEY` is at least 32 characters, `FRONTEND_BASE_URL` uses HTTPS, and
+`SameSite=None` is paired with `Secure`.
 
-CORS is configured for `http://localhost:3000` with credentials allowed, which
-is required for the browser to send the refresh cookie cross-origin.
+Email-verification max age is still a function default (3600s).
+
+CORS allows `http://localhost:3000` with credentials. The refresh endpoint also
+requires the request `Origin` to match `FRONTEND_BASE_URL`.
 
 ---
 
@@ -324,10 +382,10 @@ is required for the browser to send the refresh cookie cross-origin.
 
 | Status | Meaning in auth context |
 |---|---|
-| `400` | Invalid or expired verification/reset token |
-| `401` | Bad credentials, missing/invalid bearer, invalid/expired/reused refresh token |
-| `403` | Inactive account, unverified email, or missing permission |
-| `404` | User not found (verification/reset) |
+| `400` | Invalid, expired, or already-used verification/reset token |
+| `401` | Bad credentials, missing/invalid bearer, revoked session, invalid/expired/reused refresh token |
+| `403` | Inactive account, unverified email, missing permission, or untrusted/cross-site refresh |
+| `404` | User not found (verification) |
 | `409` | Email already registered |
 | `500` | Default role not configured |
 
@@ -337,37 +395,60 @@ is required for the browser to send the refresh cookie cross-origin.
 
 ## 8. Known gaps
 
-These are not yet implemented and are relevant to a security review:
+Still open and relevant to a security review:
 
-1. **No logout / session revocation endpoint.** `UserSession.revoked_at` exists
-   and is set by reuse detection, but there is no `POST /auth/logout` and no
-   admin endpoint to revoke sessions. The client can only delete the cookie
-   locally; the refresh token stays valid server-side until expiry.
-2. **Access tokens ignore session revocation.** `get_current_user()` checks the
-   JWT signature and `is_active` but not `sid`/`revoked_at` or
-   `is_email_verified`, so a revoked session's access token keeps working until
-   `exp`.
-3. **Access token expires but is not refreshed automatically server-side.** The
-   client must call `/auth/refresh`; there is no sliding-window access token.
-4. **Password reset tokens are reusable** within 30 minutes and do not revoke
-   existing sessions.
-5. **Password reset does not invalidate refresh sessions**, so an attacker with
-   a stolen refresh token may retain access after a reset.
-6. **Cookie `secure=False`.** Fine for local HTTP; must be `True` behind HTTPS
-   in production.
-7. **Hard-coded, unused API key.** `verify_api_key()` in `dependencies.py`
+1. **No scheduled cleanup** for expired `user_sessions`, `refresh_tokens`, and
+   `password_reset_tokens` rows.
+2. **Hard-coded, unused API key.** `verify_api_key()` in `dependencies.py`
    compares against `"my-secret-key"` and is not used by any route. Remove it or
-   replace with managed secrets before relying on API-key auth.
-8. **Unauthenticated operational endpoints.** `/tasks/*` and
+   replace it with managed secrets before relying on API-key auth.
+3. **Unauthenticated operational endpoints.** `/tasks/*` and
    `/email-test/send` are public and can trigger work or send email.
-9. **No rate limiting** on login, refresh, forgot-password, or verification
-   (planned in the roadmap).
-10. **No refresh/session cleanup job** for expired `user_sessions` and
-    `refresh_tokens` rows.
+4. **No rate limiting** on login, refresh, forgot-password, verification, or
+   logout (planned in the roadmap).
+5. **Refresh token is only protected by the cookie.** There is no per-token
+   device binding beyond captured user-agent/IP metadata (which is stored but
+   not enforced).
+6. **Production cookie settings depend on configuration.** `COOKIE_SECURE` must
+   be enabled behind HTTPS; the non-production default is `false`.
+7. **Frontend access token lives in `localStorage`.** This is exposed to XSS;
+   the HttpOnly refresh cookie limits the blast radius because refresh rotation
+   revokes the session on reuse, but moving to an in-memory/access-cookie
+   strategy would be stronger.
 
 ---
 
-## 9. Quick reference
+## 9. Frontend integration
+
+The Next.js client (`fastapi-tutorial-frontend`) integrates with this contract
+in `lib/api.ts` and `lib/AuthProvider.tsx`:
+
+| Concern | Implementation |
+|---|---|
+| Access token | Kept in `localStorage` and sent as `Authorization: Bearer` |
+| Roles | Cached in `localStorage` for admin navigation |
+| Refresh cookie | HttpOnly; the client never reads it |
+| Silent restore | `restoreSession()` refreshes when the access token is missing or expired |
+| 401 recovery | `apiFetch()` refreshes once, then retries the original request |
+| Concurrent refreshes | A single shared `refreshPromise` prevents rotation races |
+| Logout | `logoutRequest()` revokes the server session, then clears local state |
+| Unauthorized events | `AuthProvider` redirects to `/login` after a failed refresh |
+
+Required client configuration:
+
+- `NEXT_PUBLIC_API_URL` must use the same site as the app, e.g.
+  `http://localhost:8001` for an app at `http://localhost:3000`. A
+  `127.0.0.1` API URL is cross-site and will break the `SameSite=Lax` cookie.
+- Requests to `/auth/refresh`, `/auth/login`, and `/auth/logout` use
+  `credentials: "include"` so cookies are sent and stored.
+- The API's `FRONTEND_BASE_URL` must match the browser origin exactly for the
+  refresh endpoint's trusted-origin check.
+- Restart the Next.js dev server after changing `NEXT_PUBLIC_*` variables,
+  because they are inlined into the client bundle.
+
+---
+
+## 10. Quick reference
 
 ```text
 Register ──► verify email ──► Login
@@ -375,15 +456,17 @@ Register ──► verify email ──► Login
                     ┌────────────┴────────────┐
                     ▼                         ▼
              access JWT (Bearer)      refresh cookie (opaque)
-             15 min (config)          7 days, path=/auth
+             15 min (config)          session lifetime, path=/auth
                     │                         │
                     ▼                         ▼
              API requests              POST /auth/refresh
-                                              │
-                                              ▼
-                                     rotate token (old consumed)
-                                              │
-                                     reuse ──► revoke session, 401
+                    │                         │
+                    │                  rotate token (old consumed)
+                    │                         │
+                    │                  reuse ──► revoke session, 401
+                    ▼
+              POST /auth/logout
+              (Bearer, revokes sid)
 ```
 
 ### Endpoints
@@ -393,20 +476,23 @@ Register ──► verify email ──► Login
 | `POST` | `/auth/register` | No |
 | `GET` | `/auth/verify-email` | Signed token |
 | `POST` | `/auth/login` | Credentials |
-| `POST` | `/auth/refresh` | Refresh cookie |
+| `POST` | `/auth/refresh` | Refresh cookie + trusted origin |
 | `POST` | `/auth/forgot-password` | No |
-| `POST` | `/auth/reset-password` | Signed token |
+| `POST` | `/auth/reset-password` | Reset token |
+| `POST` | `/auth/logout` | Bearer |
+| `POST` | `/auth/logout-all` | Bearer |
 | `GET` | `/auth/me` | Not implemented |
-| `POST` | `/auth/logout` | Not implemented |
 
 ### Files at a glance
 
 ```text
 security.py            hash/verify passwords, JWT, opaque refresh tokens
-auth_sessions.py       create session, rotate refresh token, reuse detection
+security_csrf.py       trusted Origin/Referer check for refresh
+auth_sessions.py       sessions, rotation, reuse detection, revocation
+password_resets.py     hashed one-time reset tokens, session revocation
 email_tokens.py        email-verification signed tokens (1h)
-routers/auth.py        register, verify, login, refresh, reset endpoints
+routers/auth.py        register, verify, login, refresh, reset, logout
 dependencies.py        OAuth2 bearer, get_current_user, CurrentUser
 core/rbac.py           permissions, require_permission
-models.py              User, UserSession, RefreshToken, Role, Permission
+models.py              User, UserSession, RefreshToken, PasswordResetToken, RBAC
 ```

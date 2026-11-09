@@ -393,9 +393,12 @@ def refresh_access_token(
         )
     )
 
+    user = db.get(User, user_session.user_id)
+
     return {
         "access_token": access_token,
         "token_type": "bearer",
+        "roles": [role.name for role in user.roles] if user else [],
     }
 
 @router.post("/logout")
