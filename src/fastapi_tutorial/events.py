@@ -1,12 +1,19 @@
 from sqlalchemy import event, inspect
 from sqlalchemy.orm import Session
 
-from fastapi_tutorial.models import AuditLog, Post, RefreshToken, UserSession
+from fastapi_tutorial.models import (
+    AuditLog,
+    PasswordResetToken,
+    Post,
+    RefreshToken,
+    UserSession,
+)
 
 AUDIT_EXCLUDED_MODELS = (
     AuditLog,
     UserSession,
     RefreshToken,
+    PasswordResetToken,
 )
 
 def json_safe(value):

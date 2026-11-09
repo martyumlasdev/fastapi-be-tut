@@ -15,13 +15,13 @@ from fastapi import (
 )
 from fastapi.security import OAuth2PasswordRequestForm
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from fastapi_tutorial.core.config import settings
 from fastapi_tutorial.db import get_db
 from fastapi_tutorial.dependencies import CurrentUser, DBSession, oauth2_scheme
-from fastapi_tutorial.models import Role, User
+from fastapi_tutorial.models import Role, User, UserSession
 from fastapi_tutorial.schema import (
     ForgotPasswordRequest,
     RegisterUser,
@@ -32,6 +32,7 @@ from fastapi_tutorial.security import (
     get_password_hash,
     verify_password,
 )
+from fastapi_tutorial.security_csrf import require_trusted_origin
 from fastapi_tutorial.services.auth_sessions import (
     create_user_session,
     revoke_all_user_sessions,
@@ -45,8 +46,8 @@ from fastapi_tutorial.services.email_tokens import (
 )
 from fastapi_tutorial.services.notification_records import create_notification
 from fastapi_tutorial.services.notifications import queue_email_notification
+from fastapi_tutorial.services.password_resets import create_password_reset_token
 from fastapi_tutorial.tasks.email import send_email_task
-from fastapi_tutorial.security_csrf import require_trusted_origin
 
 serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
 
@@ -252,11 +253,11 @@ def register(
     }
 
 
-def create_password_reset_token(user_id: int) -> str:
-    return serializer.dumps(
-        {"user_id": user_id},
-        salt="password-reset",
-    )
+# def create_password_reset_token(user_id: int) -> str:
+#     return serializer.dumps(
+#         {"user_id": user_id},
+#         salt="password-reset",
+#     )
 
 
 def verify_password_reset_token(
@@ -292,7 +293,7 @@ def forgot_password(
     if user is None:
         return message
 
-    token = create_password_reset_token(user.id)
+    token = create_password_reset_token(db, user)
 
     reset_url = (
         f"{settings.FRONTEND_BASE_URL}"
@@ -352,8 +353,21 @@ def reset_password(
             detail="User not found.",
         )
 
-    user.password_hash = get_password_hash(
-        request.new_password
+    # user.password_hash = get_password_hash(
+    #     request.new_password
+    # )
+
+    # db.commit()
+
+    user.password_hash = get_password_hash(request.new_password)
+
+    db.execute(
+        update(UserSession)
+        .where(
+            UserSession.user_id == user.id,
+            UserSession.revoked_at.is_(None),
+        )
+        .values(revoked_at=datetime.now(timezone.utc))
     )
 
     db.commit()
