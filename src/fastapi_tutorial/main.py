@@ -5,10 +5,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi_pagination import add_pagination
+from slowapi.errors import RateLimitExceeded
+from slowapi.extension import _rate_limit_exceeded_handler
 
 import fastapi_tutorial.events
 from fastapi_tutorial.core.config import MEDIA_ROOT
+from fastapi_tutorial.core.rate_limit import limiter
 from fastapi_tutorial.db import Base, engine
+from fastapi_tutorial.middleware.rate_limit import global_rate_limit
 from fastapi_tutorial.routers import api_router
 
 
@@ -28,6 +32,15 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="FastAPI", lifespan=lifespan)
 app.include_router(api_router)
 add_pagination(app)
+
+# rate limiting middleware
+app.state.limiter = limiter
+app.middleware("http")(global_rate_limit)
+
+app.add_exception_handler(
+    RateLimitExceeded,
+    _rate_limit_exceeded_handler,
+)
 
 app.add_middleware(
     CORSMiddleware,

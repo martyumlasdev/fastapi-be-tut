@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
+from urllib import request
 from uuid import UUID
 
 import jwt
@@ -19,6 +20,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from fastapi_tutorial.core.config import settings
+from fastapi_tutorial.core.rate_limit import limiter
 from fastapi_tutorial.db import get_db
 from fastapi_tutorial.dependencies import CurrentUser, DBSession, oauth2_scheme
 from fastapi_tutorial.models import Role, User, UserSession
@@ -61,6 +63,7 @@ router = APIRouter(
 
 
 @router.post("/login")
+@limiter.limit("5/minute")
 def login(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     request: Request,
@@ -166,7 +169,9 @@ def verify_email(
     return {"message": "Email verified successfully."}
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
+@limiter.limit("3/hour")
 def register(
+    request: Request,
     user: RegisterUser,
     background_tasks: BackgroundTasks,
     db: DBSession,
@@ -276,13 +281,15 @@ def verify_password_reset_token(
 
 
 @router.post("/forgot-password")
+@limiter.limit("3/15minutes")
 def forgot_password(
-    request: ForgotPasswordRequest,
+    request: Request,
+    payload: ForgotPasswordRequest,
     background_tasks: BackgroundTasks,
     db: DBSession,
 ):
     user = db.scalar(
-        select(User).where(User.email == request.email)
+        select(User).where(User.email == payload.email)
     )
 
     # Return the same message whether the account exists or not.
@@ -333,14 +340,16 @@ def forgot_password(
             "description": "Invalid, expired, or previously used reset token",
         }
     })
+@limiter.limit("3/15minutes")
 def reset_password(
-    request: ResetPasswordRequest,
+    payload: ResetPasswordRequest,
     db: DBSession,
+    request: Request,
 ):
     reset_password_with_token(
         db=db,
-        raw_token=request.token,
-        new_password=request.new_password,
+        raw_token=payload.token,
+        new_password=payload.new_password,
     )
 
     return {
@@ -348,7 +357,9 @@ def reset_password(
     }
 
 @router.post("/refresh")
+@limiter.limit("30/minute")
 def refresh_access_token(
+    request: Request,
     response: Response,
     db: DBSession,
     refresh_token: Annotated[str | None, Cookie()] = None,
