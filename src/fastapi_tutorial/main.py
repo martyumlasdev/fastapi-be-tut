@@ -13,6 +13,7 @@ from fastapi_tutorial.core.config import MEDIA_ROOT
 from fastapi_tutorial.core.rate_limit import limiter
 from fastapi_tutorial.db import Base, engine
 from fastapi_tutorial.middleware.rate_limit import global_rate_limit
+from fastapi_tutorial.middleware.timing import request_timing
 from fastapi_tutorial.routers import api_router
 
 
@@ -36,6 +37,7 @@ add_pagination(app)
 # rate limiting middleware
 app.state.limiter = limiter
 app.middleware("http")(global_rate_limit)
+app.middleware("http")(request_timing)
 
 app.add_exception_handler(
     RateLimitExceeded,
