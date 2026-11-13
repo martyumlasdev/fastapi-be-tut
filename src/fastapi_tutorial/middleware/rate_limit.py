@@ -1,10 +1,14 @@
+import logging
 import time
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 
 from fastapi_tutorial.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 redis_client = Redis.from_url(
     settings.RATE_LIMIT_REDIS_URL,
@@ -18,7 +22,7 @@ WINDOW_SECONDS = 60
 INCREMENT_SCRIPT = """
 local count = redis.call('INCR', KEYS[1])
 
-if count == 1 then
+if count == 1 thend
     redis.call('EXPIRE', KEYS[1], ARGV[1])
 end
 
@@ -47,11 +51,15 @@ async def global_rate_limit(request: Request, call_next):
     window = int(time.time() // 60)
     key = f"global_rate_limit:{client_ip}:{window}"
 
-    count = await increment_counter(
-        keys=[key],
-        args=[WINDOW_SECONDS + 1],
-    )
-
+    try:
+        count = await increment_counter(
+            keys=[key],
+            args=[WINDOW_SECONDS + 1],
+        )
+    except RedisError:
+        # Fail open: Redis outage should not take down the API.
+        logger.exception("Global rate limiter Redis failure")
+        return await call_next(request)
     if count > LIMIT:
         return JSONResponse(
             status_code=429,
