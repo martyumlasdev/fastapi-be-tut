@@ -11,8 +11,29 @@ redis_client = Redis.from_url(
     decode_responses=True,
 )
 
+LIMIT = 100
+WINDOW_SECONDS = 60
+
+# Atomic increment + expiration.
+INCREMENT_SCRIPT = """
+local count = redis.call('INCR', KEYS[1])
+
+if count == 1 then
+    redis.call('EXPIRE', KEYS[1], ARGV[1])
+end
+
+return count
+"""
+
+increment_counter = redis_client.register_script(INCREMENT_SCRIPT)
+
 
 async def global_rate_limit(request: Request, call_next):
+
+    # Do not count CORS preflight requests.
+    if request.method == "OPTIONS":
+        return await call_next(request)
+    
     if request.url.path in {
         "/docs",
         "/redoc",
@@ -26,12 +47,12 @@ async def global_rate_limit(request: Request, call_next):
     window = int(time.time() // 60)
     key = f"global_rate_limit:{client_ip}:{window}"
 
-    count = await redis_client.incr(key)
+    count = await increment_counter(
+        keys=[key],
+        args=[WINDOW_SECONDS + 1],
+    )
 
-    if count == 1:
-        await redis_client.expire(key, 60)
-
-    if count > 100:
+    if count > LIMIT:
         return JSONResponse(
             status_code=429,
             content={"detail": "Too many requests"},
