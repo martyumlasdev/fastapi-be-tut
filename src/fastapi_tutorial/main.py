@@ -12,7 +12,7 @@ import fastapi_tutorial.events
 from fastapi_tutorial.core.config import MEDIA_ROOT
 from fastapi_tutorial.core.rate_limit import limiter
 from fastapi_tutorial.db import Base, engine
-from fastapi_tutorial.middleware.rate_limit import global_rate_limit
+from fastapi_tutorial.middleware.rate_limit import global_rate_limit, redis_client
 from fastapi_tutorial.middleware.timing import request_timing
 from fastapi_tutorial.routers import api_router
 
@@ -22,10 +22,12 @@ async def lifespan(app: FastAPI):
     print("Application starting...")
 
     # Base.metadata.create_all(bind=engine)
+    try:
 
-    yield
-
-    print("Application shutting down...")
+        yield
+    finally:
+        await redis_client.aclose()
+        print("Application shutting down...")
 
 
 # Base.metadata.create_all(bind=engine)
