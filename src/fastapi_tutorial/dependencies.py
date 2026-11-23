@@ -3,9 +3,10 @@ from typing import Annotated
 from uuid import UUID
 
 import jwt
-from fastapi import Depends, Header, HTTPException, Query, status
+from fastapi import Depends, Header, HTTPException, Query, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jwt.exceptions import InvalidTokenError
+from redis import Redis
 from sqlalchemy.orm import Session
 
 from fastapi_tutorial.core.config import settings
@@ -90,7 +91,10 @@ def verify_api_key(
             detail="Invalid API key",
         )
 
+def get_cache(request: Request) -> Redis:
+    return request.app.state.cache_redis
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
 DBSession = Annotated[Session, Depends(get_db)]
 Pagination = Annotated[dict, Depends(get_pagination)]
+CacheDep = Annotated[Redis, Depends(get_cache)]

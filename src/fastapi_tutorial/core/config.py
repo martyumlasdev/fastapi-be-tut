@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
 
     RATE_LIMIT_REDIS_URL: str 
+    CACHE_REDIS_URL: str 
+    CACHE_TTL_SECONDS: int 
+
 
     @model_validator(mode="after")
     def validate_production_security(self) -> Self:

@@ -1,13 +1,17 @@
+import hashlib
 from pathlib import Path
 
 from fastapi import HTTPException, UploadFile, status
-from fastapi_pagination import Page
+from fastapi_pagination import Page, Params
 from fastapi_pagination.ext.sqlalchemy import paginate
+from redis import Redis
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from fastapi_tutorial.models import Image, ImageAttachment, Post as PostModel
-from fastapi_tutorial.models import User
+from fastapi_tutorial.core.cache import bump_version, get_json, get_version, set_json
+from fastapi_tutorial.core.config import settings
+from fastapi_tutorial.models import Image, ImageAttachment, User
+from fastapi_tutorial.models import Post as PostModel
 from fastapi_tutorial.schema import CreatePost, Post, UpdatePost
 from fastapi_tutorial.services.images import delete_image, save_image
 
@@ -86,8 +90,9 @@ def _serialize_post(post: PostModel, cover_image_url: str | None) -> Post:
     )
 
 
-def get_posts(
+def _get_posts_from_db(
     db: Session,
+    params: Params,
     q: str | None = None,
 ) -> Page[PostModel]:
     query = select(PostModel).order_by(PostModel.id)
@@ -95,7 +100,7 @@ def get_posts(
     if q:
         query = query.where(PostModel.title.contains(q))
 
-    page = paginate(db, query)
+    page = paginate(db, query, params=params)
 
     image_urls = _cover_image_urls(db, [post.id for post in page.items])
 
@@ -103,8 +108,8 @@ def get_posts(
         _serialize_post(post, image_urls.get(post.id))
         for post in page.items
     ]
-
-    return page
+    
+    return Page[Post].model_validate(page.model_dump())
 
 def get_post(
     post_id: int,
@@ -127,6 +132,7 @@ def create_post(
     post: CreatePost,
     current_user: User,
     db: Session,
+    cache: Redis,
     image: UploadFile | None = None,
 ) -> PostModel:
     image_file_path = None
@@ -151,7 +157,8 @@ def create_post(
 
         db.commit()
         db.refresh(new_post)
-
+        bump_version(cache, "posts")
+        
         image_urls = _cover_image_urls(db, [new_post.id])
 
         return _serialize_post(new_post, image_urls.get(new_post.id))
@@ -170,6 +177,7 @@ def update_post(
     post: UpdatePost,
     current_user: User,
     db: Session,
+    cache: Redis,
     image: UploadFile | None = None,
 ) -> PostModel:
 
@@ -194,6 +202,7 @@ def update_post(
             )
 
         db.commit()
+        bump_version(cache, "posts")
 
     except Exception:
         db.rollback()
@@ -216,6 +225,7 @@ def delete_post(
     post_id: int,
     current_user: User,
     db: Session,
+    cache: Redis,
 ) -> None:
 
     post = _get_user_post(
@@ -226,6 +236,7 @@ def delete_post(
 
     db.delete(post)
     db.commit()
+    bump_version(cache, "posts")
     
 def _get_post(
     post_id: int,
@@ -302,5 +313,42 @@ def get_user_posts(
         _serialize_post(post, image_urls.get(post.id))
         for post in page.items
     ]
+
+    return page
+
+
+def get_posts(
+    db: Session,
+    cache: Redis,
+    params: Params,
+    q: str | None = None,
+) -> Page[Post]:
+    normalized_q = q or ""
+    query_hash = hashlib.sha256(
+        normalized_q.encode("utf-8")
+    ).hexdigest()[:16]
+
+    version = get_version(cache, "posts")
+
+    key = (
+        f"posts:list:v{version}:"
+        f"page={params.page}:"
+        f"size={params.size}:"
+        f"q={query_hash}"
+    )
+
+    cached = get_json(cache, key)
+
+    if cached is not None:
+        return Page[Post].model_validate(cached)
+
+    page = _get_posts_from_db(db=db, q=q, params=params)
+
+    set_json(
+        cache,
+        key,
+        page.model_dump(mode="json"),
+        ttl=settings.CACHE_TTL_SECONDS,
+    )
 
     return page

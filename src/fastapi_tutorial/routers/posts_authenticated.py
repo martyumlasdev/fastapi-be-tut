@@ -5,6 +5,7 @@ from fastapi_pagination import Page
 
 from fastapi_tutorial.core.rbac import require_permission
 from fastapi_tutorial.dependencies import (
+    CacheDep,
     CurrentUser,
     DBSession,
     get_current_user,
@@ -52,14 +53,16 @@ def read_my_post(
     response_model=Post,
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_permission("post.create"))],
+  
 )
 def create_post(
     title: Annotated[str, Form()],
     content: Annotated[str, Form()],
+    current_user: CurrentUser,
+    db: DBSession,
+    cache: CacheDep,
     published: Annotated[bool, Form()] = True,
     image: Annotated[UploadFile | None, File()] = None,
-    current_user: CurrentUser = None,
-    db: DBSession = None,
 ) -> Post:
     post = CreatePost(title=title, content=content, published=published)
     return create_post_service(
@@ -67,17 +70,19 @@ def create_post(
         current_user=current_user,
         db=db,
         image=image,
+        cache=cache,
     )
 
 @router.put("/{post_id}", response_model=Post, dependencies=[Depends(require_permission("post.update"))])
 def update_post(
     post_id: int,
+    current_user: CurrentUser,
+    db: DBSession,
+    cache: CacheDep,
     title: Annotated[str | None, Form()] = None,
     content: Annotated[str | None, Form()] = None,
     published: Annotated[bool | None, Form()] = None,
     image: Annotated[UploadFile | None, File()] = None,
-    current_user: CurrentUser = None,
-    db: DBSession = None,
 ) -> Post:
     provided = {
         field: value
@@ -97,6 +102,7 @@ def update_post(
         current_user=current_user,
         db=db,
         image=image,
+        cache=cache,
     )
 
 
@@ -105,5 +111,11 @@ def delete_post(
     post_id: int,
     current_user: CurrentUser,
     db: DBSession,
+    cache: CacheDep
 ) -> None:
-    delete_post_service(post_id=post_id, current_user=current_user, db=db)
+    delete_post_service(
+        post_id=post_id,
+        current_user=current_user, 
+        db=db, 
+        cache=cache
+    )

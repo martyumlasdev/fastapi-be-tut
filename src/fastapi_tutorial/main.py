@@ -5,11 +5,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi_pagination import add_pagination
+from redis import Redis
 from slowapi.errors import RateLimitExceeded
 from slowapi.extension import _rate_limit_exceeded_handler
 
+from fastapi_tutorial.core.cache import get_json, set_json
+from fastapi_tutorial.dependencies import CacheDep
 import fastapi_tutorial.events
-from fastapi_tutorial.core.config import MEDIA_ROOT
+from fastapi_tutorial.core.config import MEDIA_ROOT, settings
 from fastapi_tutorial.core.rate_limit import limiter
 from fastapi_tutorial.db import Base, engine
 from fastapi_tutorial.middleware.rate_limit import global_rate_limit, redis_client
@@ -21,6 +24,14 @@ from fastapi_tutorial.routers import api_router
 async def lifespan(app: FastAPI):
     print("Application starting...")
 
+    cache_redis = Redis.from_url(
+        settings.CACHE_REDIS_URL,
+        decode_responses=True,
+        socket_connect_timeout=1,
+        socket_timeout=1,
+    )
+    
+    app.state.cache_redis = cache_redis
     # Base.metadata.create_all(bind=engine)
     try:
 
@@ -68,6 +79,18 @@ def health():
 @app.get("/")
 async def root():
     return {"message": "Hello World asdfasdf asdf"}
+
+
+@app.get("/cache-test")
+def cache_test(cache: CacheDep):
+    set_json(
+        cache,
+        "test:message",
+        {"message": "Redis is working"},
+        ttl=60,
+    )
+
+    return get_json(cache, "test:message")
 
 
 if __name__ == "__main__":
