@@ -114,7 +114,22 @@ def _get_posts_from_db(
 def get_post(
     post_id: int,
     db: Session,
+    cache: Redis
 ) -> PostModel:
+
+    version = get_version(cache, "posts")
+
+    key = (
+        f"posts:detail:v{version}:id={post_id}"
+        if version is not None
+        else None
+    )
+
+    if key is not None:
+        cached = get_json(cache, key)
+
+        if cached is not None:
+            return Post.model_validate(cached)
 
     post = db.get(PostModel, post_id)
 
@@ -126,7 +141,20 @@ def get_post(
 
     image_urls = _cover_image_urls(db, [post.id])
 
-    return _serialize_post(post, image_urls.get(post.id))
+    result = _serialize_post(
+        post,
+        image_urls.get(post.id),
+    )
+
+    if key is not None:
+        set_json(
+            cache,
+            key,
+            result.model_dump(mode="json"),
+            ttl=settings.CACHE_TTL_SECONDS,
+        )
+
+    return result
 
 def create_post(
     post: CreatePost,

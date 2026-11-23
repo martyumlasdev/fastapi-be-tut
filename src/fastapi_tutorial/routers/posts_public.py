@@ -21,5 +21,5 @@ def read_posts(
 
 
 @router.get("/{post_id}", response_model=Post)
-def read_post(post_id: int, db: DBSession) -> Post:
-    return get_post(post_id=post_id, db=db)
+def read_post(post_id: int, db: DBSession, cache: CacheDep) -> Post:
+    return get_post(post_id=post_id, db=db, cache=cache)
