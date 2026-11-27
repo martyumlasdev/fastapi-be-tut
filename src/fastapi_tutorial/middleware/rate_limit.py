@@ -22,7 +22,7 @@ WINDOW_SECONDS = 60
 INCREMENT_SCRIPT = """
 local count = redis.call('INCR', KEYS[1])
 
-if count == 1 thend
+if count == 1 then
     redis.call('EXPIRE', KEYS[1], ARGV[1])
 end
 

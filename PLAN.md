@@ -38,10 +38,10 @@ The roadmap is ordered by **implementation dependencies**, so each topic builds 
 * [x] Lifespan / startup & shutdown
 * [x] Alembic migrations
 * [x] Seeders & factories
-* [ ] PostgreSQL setup and configuration
-* [ ] Migrate the application from SQLite to PostgreSQL
+* [x] PostgreSQL setup and configuration
+* [x] Migrate the application from SQLite to PostgreSQL
 * [ ] Verify Alembic migrations against PostgreSQL
-* [ ] Verify existing relationships, constraints, and queries 
+* [ ] Verify existing relationships, constraints, and queries
 * [ ] SQLAlchemy ORM Events (Laravel model observer equivalent)
 
 ### Goal
@@ -109,7 +109,7 @@ User verifies account
 
 ---
 
-## authentication-hardening
+## Authentication Hardening
 
 * [x] Authentication architecture review
 * [x] Database-backed user sessions
@@ -124,15 +124,30 @@ User verifies account
 
 ## Phase 6 — Performance & Abuse Protection
 
-* [ ] Rate limiting
-* [ ] Caching
-* [ ] Cache invalidation / cache strategies
+* [x] Rate limiting
+* [x] Caching
+* [x] Cache invalidation / cache strategies
+
+### Completed implementation
+
+* [x] Global Redis-backed rate limiting
+* [x] Endpoint-specific authentication rate limits
+* [x] Public paginated posts cache with search-aware keys
+* [x] Version-based invalidation after create, update, and delete commits
+* [x] Individual post detail caching, including cover-image URLs
+* [x] Manual cache creation, expiration, and repopulation checks (60-second TTL)
+
+### Follow-up verification (Phase 8 / Phase 9)
+
+* [ ] Automated cache-hit and fresh-response assertions after mutations
+* [ ] Verify Redis failure behavior and initial cache-version handling
+* [ ] Review cache concurrency, eviction, and invalidation failure handling
 
 ### Dependency
 
 Rate limiting comes before caching because rate limiting is primarily an API protection/security concern, while caching is primarily a performance concern.
 
-Rate limiting will eventually be applied to areas such as:
+Rate limiting applies to global API traffic and selected authentication endpoints. Areas to review during security hardening include:
 
 ```text
 /login
@@ -145,9 +160,13 @@ Rate limiting will eventually be applied to areas such as:
 
 ## Phase 7 — Real-Time Features
 
-* [ ] WebSockets
+* [ ] WebSocket fundamentals
+* [ ] Connection management and disconnect handling
+* [ ] WebSocket authentication and user-specific delivery
 * [ ] Real-time notifications
-* [ ] Connection management
+* [ ] Next.js WebSocket integration and reconnection
+* [ ] Verify end-to-end notification delivery
+* [ ] Redis Pub/Sub for cross-process delivery, if needed
 
 ### Dependency
 
@@ -268,28 +287,44 @@ Async SQLAlchemy
 
 # Current Progress
 
-The immediate next topic is:
+Last updated: 2026-11-25
 
-**Seeders & Factories**
+| Phase | Status |
+| --- | --- |
+| 1 — Core API Architecture | Complete |
+| 2 — Frontend Integration | Complete |
+| 3 — Application Lifecycle & Database | PostgreSQL in use; remaining verification and ORM events pending confirmation |
+| 4 — Files & User Accounts | Complete |
+| 5 — Background Processing | Complete per existing checklist |
+| Authentication Hardening | Complete per existing checklist |
+| 6 — Performance & Abuse Protection | Implementation complete; automated verification deferred |
+| 7 — Real-Time Features | Next |
+| 8 — Quality & Maintainability | Pending |
+| 9 — API & Security | Pending |
+| 10 — Deployment | Pending |
+| 11 — Advanced Database | Pending |
 
-After that:
+## Immediate next topic
 
-1. File uploads
-2. Email infrastructure
-3. Email verification
-4. Password reset
-5. Background tasks
-6. Task queues
-7. Notifications
-8. Rate limiting
-9. Caching
-10. WebSockets
-11. Testing
-12. Logging / error handling
-13. Security
-14. Docker
-15. AWS
-16. Async SQLAlchemy
+**Phase 7.1 — WebSocket Fundamentals**
+
+Continue with connection management, authentication, real-time notifications, and frontend integration before Phase 8.
+
+## Outstanding checkpoints
+
+* Phase 3: Confirm PostgreSQL migration verification, relationship/constraint checks, and SQLAlchemy ORM events. These are not marked complete without confirmation.
+* Phase 6: Redis version increments were manually verified (create: 3 → 4, update: 4 → 5, delete: 5 → 6). Detail cache creation, TTL, and repopulation were observed. Actual cache-hit instrumentation and fresh-response assertions remain pending.
+* Phase 7: Confirm whether persistent in-app notifications already exist before integrating real-time delivery.
+
+## Remaining learning order
+
+1. Real-time features
+2. Testing, logging, and error handling
+3. API and security hardening
+4. Docker and AWS deployment
+5. Async SQLAlchemy
+
+Keep SQLAlchemy synchronous until Phase 11. Use idiomatic Python and FastAPI patterns and `uv` for dependency management.
 
 ---
 
