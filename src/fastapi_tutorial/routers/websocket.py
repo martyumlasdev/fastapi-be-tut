@@ -10,6 +10,8 @@ router = APIRouter(prefix="/ws")
 
 manager = ConnectionManager()
 
+TEST_USER_ID = 0
+
 @router.websocket("/echo")
 async def websocket_echo(websocket: WebSocket):
     await websocket.accept()
@@ -31,12 +33,7 @@ async def websocket_echo(websocket: WebSocket):
 
 @router.websocket("/broadcast")
 async def websocket_broadcast(websocket: WebSocket):
-    await manager.connect(websocket)
-
-    logger.info(
-        "Active connections: %s",
-        len(manager.active_connections),
-    )
+    await manager.connect(TEST_USER_ID, websocket)
 
     try:
         while True:
@@ -44,12 +41,7 @@ async def websocket_broadcast(websocket: WebSocket):
             await manager.broadcast(message)
 
     except WebSocketDisconnect:
-        logger.info("Client disconnected")
+        logger.info("Test client disconnected")
 
     finally:
-        manager.disconnect(websocket)
-
-        logger.info(
-            "Active connections: %s",
-            len(manager.active_connections),
-        )
+        manager.disconnect(TEST_USER_ID, websocket)
