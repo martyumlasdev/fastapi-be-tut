@@ -110,7 +110,7 @@ def write_audit_logs(session, flush_context):
         session.add(
             AuditLog(
                 table_name=item["table_name"],
-                record_id=obj.id,
+                record_id=str(obj.id),
                 action=item["action"],
                 changes=item["changes"],
             )

@@ -359,7 +359,10 @@ class AuditLog(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
 
     table_name: Mapped[str] = mapped_column(String(100))
-    record_id: Mapped[int] = mapped_column(Integer)
+    record_id: Mapped[str] = mapped_column(
+        String(36),
+        nullable=False,
+    )
 
     action: Mapped[str] = mapped_column(String(20))
 
@@ -480,7 +483,46 @@ class RefreshToken(Base):
 
     session: Mapped["UserSession"] = relationship(
         back_populates="refresh_tokens",
+    )                  
+class WebSocketTicket(Base):
+    __tablename__ = "websocket_tickets"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
     )
 
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
 
-   
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("user_sessions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    token_hash: Mapped[str] = mapped_column(
+        String(64),
+        unique=True,
+        nullable=False,
+    )
+
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+    )
+
+    used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+)
