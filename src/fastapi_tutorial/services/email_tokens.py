@@ -1,4 +1,3 @@
-
 from itsdangerous import URLSafeTimedSerializer
 
 from fastapi_tutorial.core.config import settings

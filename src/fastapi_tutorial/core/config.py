@@ -7,6 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 MEDIA_ROOT = Path("media")
 MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
 
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -17,8 +18,8 @@ class Settings(BaseSettings):
     SECRET_KEY: str
     ALGORITHM: str = "HS256"
     # ACCESS_TOKEN_EXPIRE_MINUTES: int
-    API_BASE_URL: str 
-    FRONTEND_BASE_URL: str 
+    API_BASE_URL: str
+    FRONTEND_BASE_URL: str
     STORAGE_DISK: str = "local"
 
     # --- Email (SMTP) ---
@@ -47,10 +48,9 @@ class Settings(BaseSettings):
     COOKIE_SECURE: bool = False
     COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
 
-    RATE_LIMIT_REDIS_URL: str 
-    CACHE_REDIS_URL: str 
-    CACHE_TTL_SECONDS: int 
-
+    RATE_LIMIT_REDIS_URL: str
+    CACHE_REDIS_URL: str
+    CACHE_TTL_SECONDS: int
 
     @model_validator(mode="after")
     def validate_production_security(self) -> Self:
@@ -58,25 +58,18 @@ class Settings(BaseSettings):
             return self
 
         if not self.COOKIE_SECURE:
-            raise ValueError(
-                "COOKIE_SECURE must be enabled in production"
-            )
+            raise ValueError("COOKIE_SECURE must be enabled in production")
 
         if len(self.SECRET_KEY) < 32:
-            raise ValueError(
-                "SECRET_KEY must contain at least 32 characters"
-            )
+            raise ValueError("SECRET_KEY must contain at least 32 characters")
 
         if not self.FRONTEND_BASE_URL.startswith("https://"):
-            raise ValueError(
-                "FRONTEND_BASE_URL must use HTTPS in production"
-            )
+            raise ValueError("FRONTEND_BASE_URL must use HTTPS in production")
 
         if self.COOKIE_SAMESITE == "none" and not self.COOKIE_SECURE:
-            raise ValueError(
-                "SameSite=None requires Secure cookies"
-            )
+            raise ValueError("SameSite=None requires Secure cookies")
 
         return self
+
 
 settings = Settings()

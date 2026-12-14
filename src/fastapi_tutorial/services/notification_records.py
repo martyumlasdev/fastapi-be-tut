@@ -1,4 +1,3 @@
-
 from sqlalchemy.orm import Session
 
 from fastapi_tutorial.models import Notification

@@ -1,4 +1,3 @@
-
 from fastapi_tutorial.core.celery_app import celery_app
 from fastapi_tutorial.db import SessionLocal
 from fastapi_tutorial.models import Post
@@ -9,11 +8,7 @@ from fastapi_tutorial.tasks.email import send_email_task
 def generate_post_report() -> dict[str, int]:
     with SessionLocal() as db:
         total_posts = db.query(Post).count()
-        published_posts = (
-            db.query(Post)
-            .filter(Post.published.is_(True))
-            .count()
-        )
+        published_posts = db.query(Post).filter(Post.published.is_(True)).count()
 
     report = {
         "total_posts": total_posts,

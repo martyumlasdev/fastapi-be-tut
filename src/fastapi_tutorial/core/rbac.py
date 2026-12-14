@@ -29,7 +29,6 @@ RBAC_MANAGEMENT_PERMISSIONS = {
 }
 
 
-
 def get_permission_names(
     resource: str,
     actions: set[PermissionAction] | None = None,
@@ -39,10 +38,7 @@ def get_permission_names(
     """
     actions = actions or DEFAULT_ACTIONS
 
-    return [
-        f"{resource}.{action.value}"
-        for action in actions
-    ]
+    return [f"{resource}.{action.value}" for action in actions]
 
 
 def get_rbac_resources(
@@ -101,11 +97,7 @@ def sync_permissions(db: Session) -> dict[str, Permission]:
     permissions = {}
 
     for name in permission_names:
-        permission = (
-            db.query(Permission)
-            .filter_by(name=name)
-            .first()
-        )
+        permission = db.query(Permission).filter_by(name=name).first()
 
         if permission is None:
             permission = Permission(

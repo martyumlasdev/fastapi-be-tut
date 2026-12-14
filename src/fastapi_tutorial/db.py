@@ -20,8 +20,10 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 #     bind=engine, class_=AsyncSession, expire_on_commit=False
 # )
 
+
 class Base(DeclarativeBase):
     pass
+
 
 def get_db():
     db = SessionLocal()
@@ -29,6 +31,7 @@ def get_db():
         yield db
     finally:
         db.close()
+
 
 # async def get_db() -> AsyncGenerator[AsyncSession, None]:
 #     async with AsyncSessionLocal() as db:

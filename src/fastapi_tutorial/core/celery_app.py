@@ -1,14 +1,11 @@
-
 from celery import Celery
 from celery.schedules import crontab
 from kombu import Queue
 
-from fastapi_tutorial.core.config import settings
-
 celery_app = Celery(
     "fastapi_tutorial",
     broker="redis://localhost:6379/0",
-    backend="redis://localhost:6379/1"
+    backend="redis://localhost:6379/1",
 )
 
 celery_app.conf.update(
@@ -26,10 +23,10 @@ celery_app.conf.task_queues = (
 
 celery_app.conf.task_default_queue = "celery"
 
-celery_app.conf.imports = (  
+celery_app.conf.imports = (
     "fastapi_tutorial.tasks.demo",
     "fastapi_tutorial.tasks.email",
-    "fastapi_tutorial.tasks.reports"
+    "fastapi_tutorial.tasks.reports",
 )
 
 celery_app.conf.beat_schedule = {
@@ -37,7 +34,7 @@ celery_app.conf.beat_schedule = {
         "task": "fastapi_tutorial.tasks.demo.scheduled_heartbeat",
         "schedule": 60.0,
     },
-   "daily-post-report": {
+    "daily-post-report": {
         "task": "fastapi_tutorial.tasks.reports.generate_post_report",
         # "schedule": 86400.0, # 24 hours in seconds
         "schedule": crontab(hour=0, minute=0),  # Run daily at midnight

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy import select, update
@@ -19,16 +19,14 @@ def create_password_reset_token(
     db: Session,
     user: User,
 ) -> str:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     raw_token = generate_refresh_token()
 
     reset_token = PasswordResetToken(
         user_id=user.id,
         token_hash=hash_refresh_token(raw_token),
-        expires_at=now + timedelta(
-            minutes=settings.PASSWORD_RESET_EXPIRE_MINUTES
-        ),
+        expires_at=now + timedelta(minutes=settings.PASSWORD_RESET_EXPIRE_MINUTES),
     )
 
     db.add(reset_token)
@@ -60,9 +58,7 @@ def reset_password_with_token(
 
         # Serialize all password resets for this user.
         user = db.scalar(
-            select(User)
-            .where(User.id == token_record.user_id)
-            .with_for_update()
+            select(User).where(User.id == token_record.user_id).with_for_update()
         )
 
         if user is None or not user.is_active:
@@ -79,13 +75,9 @@ def reset_password_with_token(
             .execution_options(populate_existing=True)
         )
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
-        if (
-            token is None
-            or token.used_at is not None
-            or token.expires_at <= now
-        ):
+        if token is None or token.used_at is not None or token.expires_at <= now:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid or expired password reset token",

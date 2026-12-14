@@ -13,18 +13,13 @@ def verify_rbac() -> bool:
         expected_permissions = set(sync_permissions(db))
 
         # Load the admin role and its assigned permissions.
-        admin_role = db.scalar(
-            select(Role).where(Role.name == "admin")
-        )
+        admin_role = db.scalar(select(Role).where(Role.name == "admin"))
 
         if admin_role is None:
             print("ERROR: Admin role not found.")
             return False
 
-        actual_permissions = {
-            permission.name
-            for permission in admin_role.permissions
-        }
+        actual_permissions = {permission.name for permission in admin_role.permissions}
 
         missing = expected_permissions - actual_permissions
         extra = actual_permissions - expected_permissions
@@ -40,8 +35,9 @@ def verify_rbac() -> bool:
         print(*(sorted(extra) or ["None"]), sep="\n")
 
         # Inspect the actual association-table rows.
-        rows = db.execute(
-            text("""
+        rows = (
+            db.execute(
+                text("""
                 SELECT p.name
                 FROM role_permissions AS rp
                 JOIN roles AS r ON r.id = rp.role_id
@@ -49,15 +45,16 @@ def verify_rbac() -> bool:
                 WHERE r.name = :role_name
                 ORDER BY p.name
             """),
-            {"role_name": "admin"},
-        ).scalars().all()
+                {"role_name": "admin"},
+            )
+            .scalars()
+            .all()
+        )
 
         print(f"\nrole_permissions rows for admin: {len(rows)}")
         print(*(rows or ["None"]), sep="\n")
 
-        success = not missing and not extra and (
-            len(rows) == len(actual_permissions)
-        )
+        success = not missing and not extra and (len(rows) == len(actual_permissions))
 
         print(
             "\nRESULT:",

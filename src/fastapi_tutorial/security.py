@@ -1,6 +1,6 @@
 import hashlib
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from pwdlib import PasswordHash
@@ -36,7 +36,7 @@ def create_access_token(
         else timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
 
-    expire = datetime.now(timezone.utc) + duration
+    expire = datetime.now(UTC) + duration
 
     to_encode.update({"exp": expire})
 
@@ -45,6 +45,7 @@ def create_access_token(
         settings.SECRET_KEY,
         algorithm=settings.ALGORITHM,
     )
+
 
 def generate_refresh_token() -> str:
     """

@@ -25,6 +25,7 @@ def create_user(
 
     return user
 
+
 def create_tag(
     db: Session,
     *,
@@ -38,6 +39,7 @@ def create_tag(
     db.flush()
 
     return tag
+
 
 def create_post(
     db: Session,

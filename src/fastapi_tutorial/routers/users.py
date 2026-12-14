@@ -28,7 +28,11 @@ def read_users(
 
 
 @router.get("/{user_id}", response_model=User)
-def read_user(user_id: int, current_user: Annotated[CurrentUser, Depends(require_permission("user.read"))], db: DBSession) -> User:
+def read_user(
+    user_id: int,
+    current_user: Annotated[CurrentUser, Depends(require_permission("user.read"))],
+    db: DBSession,
+) -> User:
     user = db.get(UserModel, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
@@ -45,17 +49,15 @@ def create_user(
     existing = db.scalar(select(UserModel).where(UserModel.email == user.email))
     if existing is not None:
         raise HTTPException(status_code=409, detail="Email already registered")
-    
-    user_role = db.scalar(
-        select(Role).where(Role.name == "user")
-    )
+
+    user_role = db.scalar(select(Role).where(Role.name == "user"))
 
     if user_role is None:
         raise HTTPException(
             status_code=500,
             detail="Default user role is not configured",
         )
-    
+
     user_data = user.model_dump(exclude={"password"})
     user_data["password_hash"] = get_password_hash(user.password)
     new_user = UserModel(**user_data)
@@ -98,7 +100,11 @@ def update_user(
 
 
 @router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_user(user_id: int, current_user: Annotated[CurrentUser, Depends(require_permission("user.delete"))], db: DBSession) -> None:
+def delete_user(
+    user_id: int,
+    current_user: Annotated[CurrentUser, Depends(require_permission("user.delete"))],
+    db: DBSession,
+) -> None:
     user = db.get(UserModel, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")

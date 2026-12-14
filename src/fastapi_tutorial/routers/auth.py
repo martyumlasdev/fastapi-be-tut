@@ -1,6 +1,5 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
-from urllib import request
 from uuid import UUID
 
 import jwt
@@ -16,14 +15,12 @@ from fastapi import (
 )
 from fastapi.security import OAuth2PasswordRequestForm
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
-from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from sqlalchemy import select
 
 from fastapi_tutorial.core.config import settings
 from fastapi_tutorial.core.rate_limit import limiter
-from fastapi_tutorial.db import get_db
 from fastapi_tutorial.dependencies import CurrentUser, DBSession, oauth2_scheme
-from fastapi_tutorial.models import Role, User, UserSession
+from fastapi_tutorial.models import Role, User
 from fastapi_tutorial.schema import (
     ForgotPasswordRequest,
     RegisterUser,
@@ -41,7 +38,6 @@ from fastapi_tutorial.services.auth_sessions import (
     revoke_session,
     rotate_refresh_token,
 )
-from fastapi_tutorial.services.email import send_email
 from fastapi_tutorial.services.email_tokens import (
     create_email_verification_token,
     verify_email_verification_token,
@@ -52,7 +48,6 @@ from fastapi_tutorial.services.password_resets import (
     create_password_reset_token,
     reset_password_with_token,
 )
-from fastapi_tutorial.tasks.email import send_email_task
 
 serializer = URLSafeTimedSerializer(settings.SECRET_KEY)
 
@@ -77,9 +72,7 @@ def login(
         headers={"WWW-Authenticate": "Bearer"},
     )
 
-    user = db.scalar(
-        select(User).where(User.email == form_data.username)
-    )
+    user = db.scalar(select(User).where(User.email == form_data.username))
 
     if user is None or not verify_password(
         form_data.password,
@@ -98,7 +91,7 @@ def login(
             status_code=403,
             detail="Please verify your email before logging in.",
         )
-    
+
     user_session, refresh_token = create_user_session(
         db=db,
         user=user,
@@ -107,15 +100,10 @@ def login(
     )
 
     access_token = create_access_token(
-        data={
-            "sub": str(user.id), 
-            "sid": str(user_session.id)
-        },
-        expires_delta=timedelta(
-            minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
-        ),
+        data={"sub": str(user.id), "sid": str(user_session.id)},
+        expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
     )
-    
+
     response.set_cookie(
         key="refresh_token",
         value=refresh_token,
@@ -131,6 +119,7 @@ def login(
         "token_type": "bearer",
         "roles": [role.name for role in user.roles],
     }
+
 
 @router.get("/verify-email")
 def verify_email(
@@ -150,9 +139,7 @@ def verify_email(
             detail="Invalid verification link.",
         )
 
-    user = db.scalar(
-        select(User).where(User.id == user_id)
-    )
+    user = db.scalar(select(User).where(User.id == user_id))
 
     if user is None:
         raise HTTPException(
@@ -168,6 +155,7 @@ def verify_email(
 
     return {"message": "Email verified successfully."}
 
+
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 @limiter.limit("3/hour")
 def register(
@@ -176,9 +164,7 @@ def register(
     background_tasks: BackgroundTasks,
     db: DBSession,
 ):
-    existing = db.scalar(
-        select(User).where(User.email == user.email)
-    )
+    existing = db.scalar(select(User).where(User.email == user.email))
 
     if existing is not None:
         raise HTTPException(
@@ -186,9 +172,7 @@ def register(
             detail="Email already registered",
         )
 
-    user_role = db.scalar(
-        select(Role).where(Role.name == "user")
-    )
+    user_role = db.scalar(select(Role).where(Role.name == "user"))
 
     if user_role is None:
         raise HTTPException(
@@ -218,10 +202,7 @@ def register(
     )
 
     token = create_email_verification_token(new_user.id)
-    verification_url = (
-        f"{settings.API_BASE_URL}/auth/verify-email"
-        f"?token={token}"
-    )
+    verification_url = f"{settings.API_BASE_URL}/auth/verify-email?token={token}"
 
     # await send_email(
     #     recipient=new_user.email,
@@ -243,8 +224,6 @@ def register(
     #         f'<p><a href="{verification_url}">Verify email</a></p>'
     #     ),
     # )
-
-
 
     queue_email_notification(
         recipient=new_user.email,
@@ -288,16 +267,11 @@ def forgot_password(
     background_tasks: BackgroundTasks,
     db: DBSession,
 ):
-    user = db.scalar(
-        select(User).where(User.email == payload.email)
-    )
+    user = db.scalar(select(User).where(User.email == payload.email))
 
     # Return the same message whether the account exists or not.
     message = {
-        "message": (
-            "If that email is registered, "
-            "a password reset link will be sent."
-        )
+        "message": ("If that email is registered, a password reset link will be sent.")
     }
 
     if user is None:
@@ -305,10 +279,7 @@ def forgot_password(
 
     token = create_password_reset_token(db, user)
 
-    reset_url = (
-        f"{settings.FRONTEND_BASE_URL}"
-        f"/reset-password?token={token}"
-    )
+    reset_url = f"{settings.FRONTEND_BASE_URL}/reset-password?token={token}"
 
     # background_tasks.add_task(
     #     send_email,
@@ -335,11 +306,15 @@ def forgot_password(
 
     return message
 
-@router.post("/reset-password", responses={
+
+@router.post(
+    "/reset-password",
+    responses={
         400: {
             "description": "Invalid, expired, or previously used reset token",
         }
-    })
+    },
+)
 @limiter.limit("3/15minutes")
 def reset_password(
     payload: ResetPasswordRequest,
@@ -352,9 +327,8 @@ def reset_password(
         new_password=payload.new_password,
     )
 
-    return {
-        "message": "Password reset successfully."
-    }
+    return {"message": "Password reset successfully."}
+
 
 @router.post("/refresh")
 @limiter.limit("30/minute")
@@ -381,9 +355,7 @@ def refresh_access_token(
             "sub": str(user_session.user_id),
             "sid": str(user_session.id),
         },
-        expires_delta=timedelta(
-            minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
-        ),
+        expires_delta=timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
     )
 
     response.set_cookie(
@@ -395,13 +367,8 @@ def refresh_access_token(
         path="/auth",
         max_age=max(
             0,
-            int(
-                (
-                    user_session.expires_at
-                    - datetime.now(timezone.utc)
-                ).total_seconds()
-            ),
-        )
+            int((user_session.expires_at - datetime.now(UTC)).total_seconds()),
+        ),
     )
 
     user = db.get(User, user_session.user_id)
@@ -411,6 +378,7 @@ def refresh_access_token(
         "token_type": "bearer",
         "roles": [role.name for role in user.roles] if user else [],
     }
+
 
 @router.post("/logout")
 def logout(

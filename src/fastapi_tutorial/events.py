@@ -16,13 +16,16 @@ AUDIT_EXCLUDED_MODELS = (
     PasswordResetToken,
 )
 
-AUDIT_SENSITIVE_FIELDS = frozenset({
-    "password_hash",
-    "token_hash",
-    "secret_key",
-    "access_token",
-    "refresh_token",
-})
+AUDIT_SENSITIVE_FIELDS = frozenset(
+    {
+        "password_hash",
+        "token_hash",
+        "secret_key",
+        "access_token",
+        "refresh_token",
+    }
+)
+
 
 def json_safe(value):
     if value is None or isinstance(value, (str, int, float, bool)):
@@ -42,17 +45,18 @@ def capture_model_changes(session, flush_context, instances):
 
         mapper = inspect(obj).mapper
 
-        pending.append({
-            "object": obj,
-            "table_name": mapper.local_table.name,
-            "action": "created",
-            "changes": {
-                attr.key: json_safe(getattr(obj, attr.key))
-                for attr in mapper.column_attrs
-                if attr.key != "id"
-                and attr.key not in AUDIT_SENSITIVE_FIELDS
-            },
-        })
+        pending.append(
+            {
+                "object": obj,
+                "table_name": mapper.local_table.name,
+                "action": "created",
+                "changes": {
+                    attr.key: json_safe(getattr(obj, attr.key))
+                    for attr in mapper.column_attrs
+                    if attr.key != "id" and attr.key not in AUDIT_SENSITIVE_FIELDS
+                },
+            }
+        )
 
     # Updated records
     for obj in session.dirty:
@@ -78,12 +82,14 @@ def capture_model_changes(session, flush_context, instances):
                 }
 
         if changes:
-            pending.append({
-                "object": obj,
-                "table_name": state.mapper.local_table.name,
-                "action": "updated",
-                "changes": changes,
-            })
+            pending.append(
+                {
+                    "object": obj,
+                    "table_name": state.mapper.local_table.name,
+                    "action": "updated",
+                    "changes": changes,
+                }
+            )
 
     # Deleted records
     for obj in session.deleted:
@@ -92,12 +98,14 @@ def capture_model_changes(session, flush_context, instances):
 
         mapper = inspect(obj).mapper
 
-        pending.append({
-            "object": obj,
-            "table_name": mapper.local_table.name,
-            "action": "deleted",
-            "changes": None,
-        })
+        pending.append(
+            {
+                "object": obj,
+                "table_name": mapper.local_table.name,
+                "action": "deleted",
+                "changes": None,
+            }
+        )
 
 
 @event.listens_for(Session, "after_flush_postexec")
@@ -115,6 +123,7 @@ def write_audit_logs(session, flush_context):
                 changes=item["changes"],
             )
         )
+
 
 @event.listens_for(Post, "after_insert")
 def post_created(mapper, connection, target):

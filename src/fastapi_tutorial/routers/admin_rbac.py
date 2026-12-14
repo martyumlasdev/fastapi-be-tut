@@ -1,15 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi_pagination import Page
+from fastapi_pagination.ext.sqlalchemy import paginate
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from fastapi_pagination.ext.sqlalchemy import paginate
-
 from fastapi_tutorial.core.rbac import require_permission
-from fastapi_tutorial.dependencies import CurrentUser, DBSession
+from fastapi_tutorial.dependencies import DBSession
 from fastapi_tutorial.models import Permission, Role, User
+from fastapi_tutorial.schema import Permission as PermissionSchema
 from fastapi_tutorial.schema import (
-    Permission as PermissionSchema,
     RoleInAdminList,
     UserInAdminList,
 )
@@ -23,9 +22,7 @@ router = APIRouter(
 @router.post(
     "/{role_id}/permissions/{permission_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[
-        Depends(require_permission("role_permission.assign"))
-    ],
+    dependencies=[Depends(require_permission("role_permission.assign"))],
 )
 def assign_permission_to_role(
     role_id: int,
@@ -51,13 +48,10 @@ def assign_permission_to_role(
         db.commit()
 
 
-
 @router.delete(
     "/{role_id}/permissions/{permission_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[
-        Depends(require_permission("role_permission.assign"))
-    ],
+    dependencies=[Depends(require_permission("role_permission.assign"))],
 )
 def remove_permission_from_role(
     role_id: int,
@@ -83,13 +77,10 @@ def remove_permission_from_role(
         db.commit()
 
 
-
 @router.post(
     "/users/{user_id}/roles/{role_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[
-        Depends(require_permission("user_role.assign"))
-    ],
+    dependencies=[Depends(require_permission("user_role.assign"))],
 )
 def assign_role_to_user(
     user_id: int,
@@ -118,9 +109,7 @@ def assign_role_to_user(
 @router.delete(
     "/users/{user_id}/roles/{role_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[
-        Depends(require_permission("user_role.assign"))
-    ],
+    dependencies=[Depends(require_permission("user_role.assign"))],
 )
 def remove_role_from_user(
     user_id: int,
@@ -145,6 +134,7 @@ def remove_role_from_user(
         user.roles.remove(role)
         db.commit()
 
+
 @router.get(
     "/",
     response_model=Page[RoleInAdminList],
@@ -153,9 +143,7 @@ def remove_role_from_user(
 def list_roles(db: DBSession):
     return paginate(
         db,
-        select(Role)
-        .options(selectinload(Role.permissions))
-        .order_by(Role.id),
+        select(Role).options(selectinload(Role.permissions)).order_by(Role.id),
     )
 
 
@@ -179,7 +167,5 @@ def list_permissions(db: DBSession):
 def list_users(db: DBSession):
     return paginate(
         db,
-        select(User)
-        .options(selectinload(User.roles))
-        .order_by(User.id),
+        select(User).options(selectinload(User.roles)).order_by(User.id),
     )

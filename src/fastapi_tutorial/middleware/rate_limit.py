@@ -37,7 +37,7 @@ async def global_rate_limit(request: Request, call_next):
     # Do not count CORS preflight requests.
     if request.method == "OPTIONS":
         return await call_next(request)
-    
+
     if request.url.path in {
         "/docs",
         "/redoc",

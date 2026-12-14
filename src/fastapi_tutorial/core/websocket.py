@@ -1,4 +1,3 @@
-
 import logging
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -17,9 +16,7 @@ class ConnectionManager:
     ) -> None:
         await websocket.accept()
 
-        self.active_connections.setdefault(
-            user_id, set()
-        ).add(websocket)
+        self.active_connections.setdefault(user_id, set()).add(websocket)
 
         logger.info("WebSocket connected: user_id=%s", user_id)
 
@@ -69,9 +66,7 @@ class ConnectionManager:
                 self.disconnect(user_id, websocket)
 
     async def broadcast(self, message: str) -> None:
-        for user_id, connections in list(
-            self.active_connections.items()
-        ):
+        for user_id, connections in list(self.active_connections.items()):
             for websocket in list(connections):
                 try:
                     await websocket.send_text(message)

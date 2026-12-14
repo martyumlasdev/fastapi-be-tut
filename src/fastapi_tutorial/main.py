@@ -1,5 +1,5 @@
-from contextlib import asynccontextmanager
 import logging
+from contextlib import asynccontextmanager
 
 import uvicorn
 from fastapi import FastAPI
@@ -10,11 +10,9 @@ from redis import Redis
 from slowapi.errors import RateLimitExceeded
 from slowapi.extension import _rate_limit_exceeded_handler
 
-import fastapi_tutorial.events
 from fastapi_tutorial.core.cache import get_json, set_json
 from fastapi_tutorial.core.config import MEDIA_ROOT, settings
 from fastapi_tutorial.core.rate_limit import limiter
-from fastapi_tutorial.db import Base, engine
 from fastapi_tutorial.dependencies import CacheDep
 from fastapi_tutorial.middleware.rate_limit import global_rate_limit, redis_client
 from fastapi_tutorial.middleware.timing import request_timing
@@ -31,11 +29,10 @@ async def lifespan(app: FastAPI):
         socket_connect_timeout=1,
         socket_timeout=1,
     )
-    
+
     app.state.cache_redis = cache_redis
     # Base.metadata.create_all(bind=engine)
     try:
-
         yield
     finally:
         await redis_client.aclose()
@@ -71,6 +68,7 @@ app.mount(
     StaticFiles(directory=MEDIA_ROOT),
     name="media",
 )
+
 
 @app.get("/health")
 def health():

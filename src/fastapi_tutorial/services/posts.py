@@ -35,10 +35,7 @@ def _cover_image_urls(
 
     results = db.execute(query).all()
 
-    return {
-        attachment.attachable_id: image.url
-        for attachment, image in results
-    }
+    return {attachment.attachable_id: image.url for attachment, image in results}
 
 
 def _get_cover_attachment(
@@ -104,26 +101,16 @@ def _get_posts_from_db(
 
     image_urls = _cover_image_urls(db, [post.id for post in page.items])
 
-    page.items = [
-        _serialize_post(post, image_urls.get(post.id))
-        for post in page.items
-    ]
-    
+    page.items = [_serialize_post(post, image_urls.get(post.id)) for post in page.items]
+
     return Page[Post].model_validate(page.model_dump())
 
-def get_post(
-    post_id: int,
-    db: Session,
-    cache: Redis
-) -> PostModel:
+
+def get_post(post_id: int, db: Session, cache: Redis) -> PostModel:
 
     version = get_version(cache, "posts")
 
-    key = (
-        f"posts:detail:v{version}:id={post_id}"
-        if version is not None
-        else None
-    )
+    key = f"posts:detail:v{version}:id={post_id}" if version is not None else None
 
     if key is not None:
         cached = get_json(cache, key)
@@ -156,6 +143,7 @@ def get_post(
 
     return result
 
+
 def create_post(
     post: CreatePost,
     current_user: User,
@@ -186,7 +174,7 @@ def create_post(
         db.commit()
         db.refresh(new_post)
         bump_version(cache, "posts")
-        
+
         image_urls = _cover_image_urls(db, [new_post.id])
 
         return _serialize_post(new_post, image_urls.get(new_post.id))
@@ -249,6 +237,7 @@ def update_post(
 
     return _serialize_post(existing, image_urls.get(existing.id))
 
+
 def delete_post(
     post_id: int,
     current_user: User,
@@ -265,7 +254,8 @@ def delete_post(
     db.delete(post)
     db.commit()
     bump_version(cache, "posts")
-    
+
+
 def _get_post(
     post_id: int,
     db: Session,
@@ -280,6 +270,7 @@ def _get_post(
         )
 
     return post
+
 
 def _get_user_post(
     post_id: int,
@@ -306,6 +297,7 @@ def _get_user_post(
 
     return post
 
+
 def get_user_post(
     post_id: int,
     current_user: User,
@@ -322,6 +314,7 @@ def get_user_post(
 
     return _serialize_post(post, image_urls.get(post.id))
 
+
 def get_user_posts(
     current_user: User,
     db: Session,
@@ -337,10 +330,7 @@ def get_user_posts(
 
     image_urls = _cover_image_urls(db, [post.id for post in page.items])
 
-    page.items = [
-        _serialize_post(post, image_urls.get(post.id))
-        for post in page.items
-    ]
+    page.items = [_serialize_post(post, image_urls.get(post.id)) for post in page.items]
 
     return page
 
@@ -352,18 +342,11 @@ def get_posts(
     q: str | None = None,
 ) -> Page[Post]:
     normalized_q = q or ""
-    query_hash = hashlib.sha256(
-        normalized_q.encode("utf-8")
-    ).hexdigest()[:16]
+    query_hash = hashlib.sha256(normalized_q.encode("utf-8")).hexdigest()[:16]
 
     version = get_version(cache, "posts")
 
-    key = (
-        f"posts:list:v{version}:"
-        f"page={params.page}:"
-        f"size={params.size}:"
-        f"q={query_hash}"
-    )
+    key = f"posts:list:v{version}:page={params.page}:size={params.size}:q={query_hash}"
 
     cached = get_json(cache, key)
 

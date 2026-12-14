@@ -1,38 +1,50 @@
-from datetime import datetime, timedelta, timezone
-import hashlib
 import logging
-import secrets
-from uuid import UUID
 
-from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
-import jwt
-from fastapi_tutorial.core.config import settings
-from fastapi_tutorial.core.websocket import ConnectionManager
-from fastapi_tutorial.dependencies import CurrentUser, DBSession, oauth2_scheme
-from fastapi_tutorial.models import WebSocketTicket
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+from fastapi_tutorial.core.websocket import manager
+from fastapi_tutorial.dependencies import AuthenticatedSession, DBSession
+from fastapi_tutorial.services.websocket import (
+    consume_websocket_ticket,
+    create_websocket_ticket,
+)
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/ws")
 
-manager = ConnectionManager()
-
 TEST_USER_ID = 0
+
+
+@router.post("/ticket")
+def issue_websocket_ticket(
+    auth: AuthenticatedSession,
+    db: DBSession,
+):
+    user, user_session = auth
+
+    return create_websocket_ticket(
+        db=db,
+        user=user,
+        session_id=user_session.id,
+    )
+
 
 @router.websocket("/echo")
 async def websocket_echo(websocket: WebSocket):
     await websocket.accept()
-
     logger.info("WebSocket client connected")
 
     try:
         while True:
             message = await websocket.receive_text()
 
-            await websocket.send_json({
-                "type": "echo",
-                "message": message,
-            })
+            await websocket.send_json(
+                {
+                    "type": "echo",
+                    "message": message,
+                }
+            )
 
     except WebSocketDisconnect:
         logger.info("WebSocket client disconnected")
@@ -42,54 +54,62 @@ async def websocket_echo(websocket: WebSocket):
 async def websocket_broadcast(websocket: WebSocket):
     await manager.connect(TEST_USER_ID, websocket)
 
+    logger.info(
+        "Active connections: %s",
+        len(manager.active_connections),
+    )
+
     try:
         while True:
             message = await websocket.receive_text()
             await manager.broadcast(message)
 
     except WebSocketDisconnect:
-        logger.info("Test client disconnected")
+        logger.info("Client disconnected")
 
     finally:
         manager.disconnect(TEST_USER_ID, websocket)
 
-@router.post("/ticket")
-def create_websocket_ticket(
-    current_user: CurrentUser,
+        logger.info(
+            "Active connections: %s",
+            len(manager.active_connections),
+        )
+
+
+@router.websocket("/notifications")
+async def websocket_notifications(
+    websocket: WebSocket,
+    ticket: str,
     db: DBSession,
-    token: str = Depends(oauth2_scheme),
 ):
-    payload = jwt.decode(
-        token,
-        settings.SECRET_KEY,
-        algorithms=[settings.ALGORITHM],
-        options={"require": ["sub", "sid", "exp"]},
-    )
+    try:
+        user_id = consume_websocket_ticket(
+            db=db,
+            raw_ticket=ticket,
+        )
+    finally:
+        db.close()
 
-    session_id = UUID(payload["sid"])
+    if user_id is None:
+        await websocket.close(
+            code=1008,
+            reason="Invalid or expired ticket",
+        )
+        return
 
-    raw_ticket = secrets.token_urlsafe(32)
-    token_hash = hashlib.sha256(
-        raw_ticket.encode("utf-8")
-    ).hexdigest()
+    await manager.connect(user_id, websocket)
 
-    expires_at = datetime.now(timezone.utc) + timedelta(seconds=60)
+    logger.info("Authenticated WebSocket connected: user_id=%s", user_id)
 
-    ticket = WebSocketTicket(
-        user_id=current_user.id,
-        session_id=session_id,
-        token_hash=token_hash,
-        expires_at=expires_at,
-    )
+    try:
+        while True:
+            await websocket.receive_text()
 
-    db.add(ticket)
-    db.commit()
+    except WebSocketDisconnect:
+        logger.info("WebSocket disconnected: user_id=%s", user_id)
 
-    return {
-        "ticket": raw_ticket,
-        "expires_in": 60,
-    }
-
+    finally:
+        manager.disconnect(user_id, websocket)
 
 
 # Frontend

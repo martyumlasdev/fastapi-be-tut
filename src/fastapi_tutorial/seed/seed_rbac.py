@@ -23,11 +23,7 @@ def seed_roles(db):
     roles = {}
 
     for name, description in INITIAL_ROLES.items():
-        role = (
-            db.query(Role)
-            .filter_by(name=name)
-            .first()
-        )
+        role = db.query(Role).filter_by(name=name).first()
 
         if role is None:
             role = Role(
@@ -46,20 +42,14 @@ def seed_roles(db):
 def seed_admin_user(db, admin_role):
     """Create the initial admin account if it doesn't exist."""
 
-    admin = (
-        db.query(User)
-        .filter_by(email=ADMIN_USER["email"])
-        .first()
-    )
+    admin = db.query(User).filter_by(email=ADMIN_USER["email"]).first()
 
     if admin is None:
         admin = User(
             first_name=ADMIN_USER["first_name"],
             last_name=ADMIN_USER["last_name"],
             email=ADMIN_USER["email"],
-            password_hash=get_password_hash(
-                ADMIN_USER["password"]
-            ),
+            password_hash=get_password_hash(ADMIN_USER["password"]),
             is_email_verified=True,
         )
 
@@ -110,14 +100,12 @@ def assign_admin_permissions(
     admin_role: Role,
     permissions: dict[str, Permission],
 ) -> None:
-    existing_permissions = {
-        permission.name
-        for permission in admin_role.permissions
-    }
+    existing_permissions = {permission.name for permission in admin_role.permissions}
 
     for permission in permissions.values():
         if permission.name not in existing_permissions:
             admin_role.permissions.append(permission)
+
 
 if __name__ == "__main__":
     seed_rbac()

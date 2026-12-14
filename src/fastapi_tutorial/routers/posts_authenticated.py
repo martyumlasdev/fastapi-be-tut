@@ -8,7 +8,6 @@ from fastapi_tutorial.dependencies import (
     CacheDep,
     CurrentUser,
     DBSession,
-    get_current_user,
 )
 from fastapi_tutorial.schema import CreatePost, Post, UpdatePost
 from fastapi_tutorial.services.posts import create_post as create_post_service
@@ -23,7 +22,11 @@ router = APIRouter(
 )
 
 
-@router.get("/", response_model=Page[Post], dependencies=[Depends(require_permission("post.read"))])
+@router.get(
+    "/",
+    response_model=Page[Post],
+    dependencies=[Depends(require_permission("post.read"))],
+)
 def read_my_posts(
     current_user: CurrentUser,
     db: DBSession,
@@ -34,7 +37,11 @@ def read_my_posts(
     )
 
 
-@router.get("/{post_id}", response_model=Post, dependencies=[Depends(require_permission("post.read"))])
+@router.get(
+    "/{post_id}",
+    response_model=Post,
+    dependencies=[Depends(require_permission("post.read"))],
+)
 def read_my_post(
     post_id: int,
     current_user: CurrentUser,
@@ -53,7 +60,6 @@ def read_my_post(
     response_model=Post,
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_permission("post.create"))],
-  
 )
 def create_post(
     title: Annotated[str, Form()],
@@ -73,7 +79,12 @@ def create_post(
         cache=cache,
     )
 
-@router.put("/{post_id}", response_model=Post, dependencies=[Depends(require_permission("post.update"))])
+
+@router.put(
+    "/{post_id}",
+    response_model=Post,
+    dependencies=[Depends(require_permission("post.update"))],
+)
 def update_post(
     post_id: int,
     current_user: CurrentUser,
@@ -108,14 +119,6 @@ def update_post(
 
 @router.delete("/{post_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_post(
-    post_id: int,
-    current_user: CurrentUser,
-    db: DBSession,
-    cache: CacheDep
+    post_id: int, current_user: CurrentUser, db: DBSession, cache: CacheDep
 ) -> None:
-    delete_post_service(
-        post_id=post_id,
-        current_user=current_user, 
-        db=db, 
-        cache=cache
-    )
+    delete_post_service(post_id=post_id, current_user=current_user, db=db, cache=cache)

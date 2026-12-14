@@ -1,4 +1,3 @@
-from pathlib import Path
 from typing import Protocol
 
 from fastapi_tutorial.core.config import MEDIA_ROOT, settings
@@ -25,6 +24,7 @@ class LocalStorage:
 
     def url(self, path: str) -> str:
         return f"/media/{path}"
+
 
 def get_storage() -> StorageDisk:
     return get_storage_for_disk(settings.STORAGE_DISK)

@@ -1,4 +1,3 @@
-
 # src/fastapi_tutorial/services/images.py
 
 from io import BytesIO

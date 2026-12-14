@@ -1,10 +1,10 @@
-
 from fastapi_tutorial.core.celery_app import celery_app
 
 
 @celery_app.task
 def add_numbers(a: int, b: int) -> int:
     return a + b
+
 
 @celery_app.task(
     autoretry_for=(ZeroDivisionError,),
@@ -13,6 +13,7 @@ def add_numbers(a: int, b: int) -> int:
 )
 def divide_numbers(a: int, b: int) -> float:
     return a / b
+
 
 @celery_app.task
 def scheduled_heartbeat() -> None:

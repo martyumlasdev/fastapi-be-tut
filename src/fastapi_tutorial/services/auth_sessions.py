@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy import select, update
@@ -30,7 +30,7 @@ def create_user_session(
         (UserSession, raw_refresh_token)
     """
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expires_at = now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
 
     # Generate a cryptographically secure opaque token.
@@ -62,19 +62,18 @@ def create_user_session(
 
     return user_session, raw_refresh_token
 
+
 def rotate_refresh_token(
     db: Session,
     raw_token: str,
 ) -> tuple[UserSession, str]:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     token_hash = hash_refresh_token(raw_token)
 
     try:
         # Identify the token without locking it yet.
         token_record = db.scalar(
-            select(RefreshToken).where(
-                RefreshToken.token_hash == token_hash
-            )
+            select(RefreshToken).where(RefreshToken.token_hash == token_hash)
         )
 
         if token_record is None:
@@ -132,11 +131,7 @@ def rotate_refresh_token(
 
         user = db.get(User, user_session.user_id)
 
-        if (
-            user is None
-            or not user.is_active
-            or not user.is_email_verified
-        ):
+        if user is None or not user.is_active or not user.is_email_verified:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="User is not authorized",
@@ -165,12 +160,13 @@ def rotate_refresh_token(
         db.rollback()
         raise
 
+
 def revoke_session(
     db: Session,
     session_id: uuid.UUID,
     user_id: int,
 ) -> None:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     db.execute(
         update(UserSession)
@@ -189,7 +185,7 @@ def revoke_all_user_sessions(
     db: Session,
     user_id: int,
 ) -> None:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     db.execute(
         update(UserSession)

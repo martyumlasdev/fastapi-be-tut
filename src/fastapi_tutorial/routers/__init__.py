@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from fastapi_tutorial.routers import email_test
+# from fastapi_tutorial.routers import email_test
 from fastapi_tutorial.routers.admin_rbac import router as admin_rbac_router
 from fastapi_tutorial.routers.auth import router as auth_router
 from fastapi_tutorial.routers.email_test import router as email_test_router

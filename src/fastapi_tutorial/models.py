@@ -113,6 +113,8 @@ class PasswordResetToken(Base):
     user: Mapped["User"] = relationship(
         back_populates="password_reset_tokens",
     )
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -163,11 +165,12 @@ class User(Base):
         cascade="all, delete-orphan",
     )
 
+
 class Post(Base):
-    __tablename__ = "posts" 
+    __tablename__ = "posts"
 
     __rbac_resource__ = "post"
-    
+
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
 
     title: Mapped[str] = mapped_column(index=True)
@@ -257,6 +260,7 @@ class Permission(Base):
         back_populates="permissions",
     )
 
+
 class Image(Base):
     __tablename__ = "images"
 
@@ -271,7 +275,7 @@ class Image(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
-    )            
+    )
 
     attachments: Mapped[list["ImageAttachment"]] = relationship(
         back_populates="image",
@@ -325,7 +329,6 @@ class ImageAttachment(Base):
     image: Mapped["Image"] = relationship(back_populates="attachments")
 
 
-
 class Notification(Base):
     __tablename__ = "notifications"
 
@@ -372,6 +375,7 @@ class AuditLog(Base):
         DateTime(timezone=True),
         server_default=func.now(),
     )
+
 
 class UserSession(Base):
     __tablename__ = "user_sessions"
@@ -431,7 +435,6 @@ class UserSession(Base):
 
 
 class RefreshToken(Base):
-    
     __tablename__ = "refresh_tokens"
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -483,7 +486,9 @@ class RefreshToken(Base):
 
     session: Mapped["UserSession"] = relationship(
         back_populates="refresh_tokens",
-    )                  
+    )
+
+
 class WebSocketTicket(Base):
     __tablename__ = "websocket_tickets"
 
@@ -525,4 +530,4 @@ class WebSocketTicket(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
-)
+    )
