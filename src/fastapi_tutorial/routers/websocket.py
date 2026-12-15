@@ -1,6 +1,7 @@
+
 import logging
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 
 from fastapi_tutorial.core.websocket import manager
 from fastapi_tutorial.dependencies import AuthenticatedSession, DBSession
@@ -12,8 +13,6 @@ from fastapi_tutorial.services.websocket import (
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/ws")
-
-TEST_USER_ID = 0
 
 
 @router.post("/ticket")
@@ -30,65 +29,13 @@ def issue_websocket_ticket(
     )
 
 
-@router.websocket("/echo")
-async def websocket_echo(websocket: WebSocket):
-    await websocket.accept()
-    logger.info("WebSocket client connected")
-
-    try:
-        while True:
-            message = await websocket.receive_text()
-
-            await websocket.send_json(
-                {
-                    "type": "echo",
-                    "message": message,
-                }
-            )
-
-    except WebSocketDisconnect:
-        logger.info("WebSocket client disconnected")
-
-
-@router.websocket("/broadcast")
-async def websocket_broadcast(websocket: WebSocket):
-    await manager.connect(TEST_USER_ID, websocket)
-
-    logger.info(
-        "Active connections: %s",
-        len(manager.active_connections),
-    )
-
-    try:
-        while True:
-            message = await websocket.receive_text()
-            await manager.broadcast(message)
-
-    except WebSocketDisconnect:
-        logger.info("Client disconnected")
-
-    finally:
-        manager.disconnect(TEST_USER_ID, websocket)
-
-        logger.info(
-            "Active connections: %s",
-            len(manager.active_connections),
-        )
-
-
-@router.websocket("/notifications")
-async def websocket_notifications(
+@router.websocket("/connect")
+async def websocket_connect(
     websocket: WebSocket,
-    ticket: str,
     db: DBSession,
+    ticket: str = Query(...),
 ):
-    try:
-        user_id = consume_websocket_ticket(
-            db=db,
-            raw_ticket=ticket,
-        )
-    finally:
-        db.close()
+    user_id = consume_websocket_ticket(db, ticket)
 
     if user_id is None:
         await websocket.close(
@@ -99,40 +46,17 @@ async def websocket_notifications(
 
     await manager.connect(user_id, websocket)
 
-    logger.info("Authenticated WebSocket connected: user_id=%s", user_id)
-
     try:
         while True:
-            await websocket.receive_text()
+            message = await websocket.receive_text()
 
+            await websocket.send_json(
+                {
+                    "type": "message",
+                    "message": message,
+                }
+            )
     except WebSocketDisconnect:
         logger.info("WebSocket disconnected: user_id=%s", user_id)
-
     finally:
         manager.disconnect(user_id, websocket)
-
-
-# Frontend
-#    |
-#    | POST /ws/ticket (Bearer access token)
-#    v
-# FastAPI
-#    |
-#    | Validate CurrentUser + session
-#    | Generate random ticket
-#    | Store SHA-256 hash
-#    v
-# PostgreSQL
-#    |
-#    | Return raw ticket
-#    v
-# Frontend
-#    |
-#    | WebSocket connection with ticket
-#    v
-# FastAPI
-#    |
-#    | Validate and consume ticket
-#    | Register authenticated user
-#    v
-# ConnectionManager
