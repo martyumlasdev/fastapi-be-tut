@@ -91,7 +91,7 @@ def _get_posts_from_db(
     db: Session,
     params: Params,
     q: str | None = None,
-) -> Page[PostModel]:
+) -> Page[Post]:
     query = select(PostModel).order_by(PostModel.id)
 
     if q:
@@ -106,7 +106,7 @@ def _get_posts_from_db(
     return Page[Post].model_validate(page.model_dump())
 
 
-def get_post(post_id: int, db: Session, cache: Redis) -> PostModel:
+def get_post(post_id: int, db: Session, cache: Redis) -> Post:
 
     version = get_version(cache, "posts")
 
@@ -150,7 +150,7 @@ def create_post(
     db: Session,
     cache: Redis,
     image: UploadFile | None = None,
-) -> PostModel:
+) -> Post:
     image_file_path = None
 
     try:
@@ -195,7 +195,7 @@ def update_post(
     db: Session,
     cache: Redis,
     image: UploadFile | None = None,
-) -> PostModel:
+) -> Post:
 
     existing = _get_user_post(
         post_id=post_id,
@@ -318,7 +318,7 @@ def get_user_post(
 def get_user_posts(
     current_user: User,
     db: Session,
-) -> Page[PostModel]:
+) -> Page[Post]:
 
     query = (
         select(PostModel)

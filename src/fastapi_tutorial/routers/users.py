@@ -32,7 +32,7 @@ def read_user(
     user_id: int,
     current_user: Annotated[CurrentUser, Depends(require_permission("user.read"))],
     db: DBSession,
-) -> User:
+) -> UserModel:
     user = db.get(UserModel, user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
@@ -44,7 +44,7 @@ def create_user(
     user: CreateUser,
     current_user: Annotated[CurrentUser, Depends(require_permission("user.create"))],
     db: DBSession,
-) -> User:
+) -> UserModel:
 
     existing = db.scalar(select(UserModel).where(UserModel.email == user.email))
     if existing is not None:
@@ -74,7 +74,7 @@ def update_user(
     user: UpdateUser,
     current_user: Annotated[CurrentUser, Depends(require_permission("user.update"))],
     db: DBSession,
-) -> User:
+) -> UserModel:
     existing = db.get(UserModel, user_id)
     if existing is None:
         raise HTTPException(status_code=404, detail="User not found")

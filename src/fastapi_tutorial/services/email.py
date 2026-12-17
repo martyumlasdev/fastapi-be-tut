@@ -1,4 +1,5 @@
 from fastapi_mail import MessageSchema, MessageType
+from pydantic import NameEmail
 
 from fastapi_tutorial.core.mail import mail
 
@@ -10,7 +11,7 @@ async def send_email(
 ) -> None:
     message = MessageSchema(
         subject=subject,
-        recipients=[recipient],
+        recipients=[NameEmail("", recipient)],
         body=body,
         subtype=MessageType.html,
     )
